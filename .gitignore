@@ -1,0 +1,17 @@
+scoredata
+
+# Audiveris intermediates: .omr project files run to tens of MB and, like the
+# logs, are regenerable from the PDF. The MusicXML is deliberately NOT ignored --
+# it is the deliverable, so commit it if you want.
+output*/*.omr
+output*/*.log
+output*/*.out
+
+# Scratch output from the DPI and patch comparisons. output-final/ is the one
+# produced by the patched 600 DPI build and is the copy worth keeping.
+output-450dpi/
+output-450dpi-mvt1/
+output-600dpi-mvt1/
+output-600dpi-patched/
+
+patches
