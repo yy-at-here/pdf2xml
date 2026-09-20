@@ -1,0 +1,1440 @@
+<title>OMR 校正レイアウト 3 案</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans+JP:wght@400;500;600&amp;display=swap">
+<style>
+:root{
+  --paper:#FBFAF6;
+  --paper-edge:#E2DED2;
+  --bg:#F3F5F9;
+  --bg-sunk:#E9ECF3;
+  --surface:#FFFFFF;
+  --surface-2:#F7F9FC;
+  --ink:#171C24;
+  --ink-2:#48515F;
+  --ink-3:#6F7888;
+  --line:#D5DAE3;
+  --line-soft:#E6E9F0;
+  --accent:#2B59C3;
+  --accent-ink:#1E4098;
+  --accent-soft:#E3EAFA;
+  --pending:#A8710A;
+  --pending-soft:#FAF0D6;
+  --ok:#17703F;
+  --ok-soft:#DCF0E4;
+  --reject:#5A6575;
+  --reject-soft:#E6E9EF;
+  --manual:#9D1874;
+  --manual-soft:#FAE2F1;
+  --newnote:#C2410C;
+  --faint:#97A0B0;
+  --shadow:0 1px 2px rgba(23,28,36,.06), 0 6px 18px rgba(23,28,36,.07);
+  --radius:4px;
+  --ui: "IBM Plex Sans JP", "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#14171D; --bg-sunk:#0F1116; --surface:#1C2028; --surface-2:#232833;
+    --ink:#E8EBF1; --ink-2:#AFB7C5; --ink-3:#848D9D; --line:#333A47; --line-soft:#282E39;
+    --accent:#7FA1F2; --accent-ink:#A8BEF8; --accent-soft:#222B42;
+    --pending:#DFA63C; --pending-soft:#372D13;
+    --ok:#56B87E; --ok-soft:#14301F;
+    --reject:#96A2B3; --reject-soft:#262C36;
+    --manual:#E271C2; --manual-soft:#38182E;
+    --newnote:#EF8A4E; --faint:#6B7484;
+    --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.35);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#14171D; --bg-sunk:#0F1116; --surface:#1C2028; --surface-2:#232833;
+  --ink:#E8EBF1; --ink-2:#AFB7C5; --ink-3:#848D9D; --line:#333A47; --line-soft:#282E39;
+  --accent:#7FA1F2; --accent-ink:#A8BEF8; --accent-soft:#222B42;
+  --pending:#DFA63C; --pending-soft:#372D13;
+  --ok:#56B87E; --ok-soft:#14301F;
+  --reject:#96A2B3; --reject-soft:#262C36;
+  --manual:#E271C2; --manual-soft:#38182E;
+  --newnote:#EF8A4E; --faint:#6B7484;
+  --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.35);
+}
+
+*,*::before,*::after{box-sizing:border-box}
+/* grid/flex の子は既定で min-width:auto = 中身の最小幅。狭い画面でページ全体を
+   押し広げるのはたいていこれなので、実用的な範囲で潰しておく。 */
+.omr .card,.omr .card-body,.omr .d-body > *,.omr .layout-a > *,.omr .layout-b > *,
+.omr .layout-c > *,.omr .c-top > *,.omr .c-mid > *,.omr .evgrid > *,
+.omr .head-grid > *,.omr .srow,.omr .media,.omr .mm-row > *,
+.omr .focus-card,.omr .focus-bar > *{min-width:0}
+.omr h1,.omr h3,.omr h4,.omr p,.omr td,.omr th{overflow-wrap:anywhere}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--ui);
+  font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased}
+.omr{background:var(--bg);color:var(--ink);min-height:100vh;padding-bottom:64px}
+.omr :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
+@media (prefers-reduced-motion: reduce){.omr *{transition:none!important;animation:none!important}}
+
+.wrap{max-width:1560px;margin:0 auto;padding:0 16px}
+
+/* ------------------------------------------------------------------ header */
+.app-head{position:sticky;top:env(safe-area-inset-top, 0px);z-index:40;background:var(--surface);
+  border-bottom:1px solid var(--line);box-shadow:0 1px 0 rgba(0,0,0,.02)}
+.head-grid{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:flex-end;
+  padding:14px 16px 12px;max-width:1560px;margin:0 auto}
+.brand{flex:1 1 380px;min-width:0}
+.brand h1{margin:0;font-size:17px;font-weight:600;letter-spacing:.01em}
+.brand h1 .dim{color:var(--ink-3);font-weight:400}
+.lede{margin:3px 0 0;font-size:12.5px;color:var(--ink-2);max-width:74ch}
+.head-tools{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--radius);
+  overflow:hidden;background:var(--surface-2)}
+.seg button{appearance:none;border:0;background:transparent;color:var(--ink-2);
+  font:inherit;font-size:12.5px;padding:6px 12px;cursor:pointer;white-space:nowrap;
+  border-right:1px solid var(--line-soft)}
+.seg button:last-child{border-right:0}
+.seg button[aria-selected="true"],.seg button[aria-pressed="true"]{
+  background:var(--accent);color:#fff;font-weight:500}
+.seg button:hover:not([aria-selected="true"]):not([aria-pressed="true"]){background:var(--bg-sunk);color:var(--ink)}
+.seg-label{font-size:11px;color:var(--ink-3);margin-right:-8px;letter-spacing:.04em}
+
+.counters{display:flex;gap:6px;flex-wrap:wrap}
+.cnt{display:inline-flex;align-items:baseline;gap:5px;font-size:11.5px;
+  padding:3px 8px;border-radius:999px;border:1px solid transparent;white-space:nowrap}
+.cnt b{font-family:var(--mono);font-size:13px;font-weight:500}
+.cnt.pending{background:var(--pending-soft);color:var(--pending);border-color:color-mix(in srgb,var(--pending) 28%,transparent)}
+.cnt.ok{background:var(--ok-soft);color:var(--ok);border-color:color-mix(in srgb,var(--ok) 28%,transparent)}
+.cnt.rej{background:var(--reject-soft);color:var(--reject);border-color:color-mix(in srgb,var(--reject) 32%,transparent)}
+.cnt.man{background:var(--manual-soft);color:var(--manual);border-color:color-mix(in srgb,var(--manual) 28%,transparent)}
+
+.keys{border-top:1px solid var(--line-soft);background:var(--surface-2)}
+.keys-in{max-width:1560px;margin:0 auto;padding:5px 16px;display:flex;flex-wrap:wrap;
+  gap:4px 14px;font-size:11.5px;color:var(--ink-3)}
+kbd{font-family:var(--mono);font-size:10.5px;background:var(--surface);border:1px solid var(--line);
+  border-bottom-width:2px;border-radius:3px;padding:0 4px;color:var(--ink-2)}
+
+/* ------------------------------------------------------------------ layout */
+.pane{padding-top:16px}
+.layout-a{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px;align-items:start}
+.layout-b{display:grid;grid-template-columns:minmax(250px,1.05fr) minmax(0,1.9fr) 320px;gap:16px;align-items:start}
+/* ページ全体像は縮んでよい（min-width を効かせると右端の小節が隠れる） */
+#b-page-in{min-width:0}
+.layout-c{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+@media (max-width:1180px){
+  .layout-a,.layout-b{grid-template-columns:minmax(0,1fr)}
+  .side{position:static!important;max-height:none!important}
+}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  box-shadow:var(--shadow)}
+.card + .card{margin-top:14px}
+.card-head{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;
+  padding:9px 12px;border-bottom:1px solid var(--line-soft)}
+.card-head h3{margin:0;font-size:13px;font-weight:600}
+.card-head .sub{font-size:11.5px;color:var(--ink-3);font-family:var(--mono)}
+.card-body{padding:10px 12px 12px}
+
+/* --------------------------------------------------------------- score row */
+.srow{margin:0 0 12px}
+.srow:last-child{margin-bottom:0}
+.srow-label{font-size:11px;color:var(--ink-3);letter-spacing:.06em;text-transform:uppercase;
+  margin:0 0 4px;display:flex;gap:8px;align-items:baseline}
+.srow-label .tag{font-family:var(--mono);text-transform:none;letter-spacing:0;
+  color:var(--ink-2);background:var(--bg-sunk);padding:0 5px;border-radius:3px}
+.media{background:var(--paper);border:1px solid var(--paper-edge);border-radius:3px;
+  overflow-x:auto;overflow-y:hidden;position:relative}
+.media-in{position:relative;min-width:520px}
+.layout-c .media-in{min-width:0}
+.media img{display:block;width:100%;height:auto;mix-blend-mode:multiply}
+.media .osmd-host{width:100%}
+.media .osmd-host svg{display:block;width:100%!important;height:auto!important}
+.box{position:absolute;border:1.5px solid var(--accent);border-radius:2px;pointer-events:none;
+  box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 18%,transparent)}
+.box.faintbox{border-color:var(--faint);border-style:dashed;box-shadow:none}
+.loading{padding:22px 12px;text-align:center;color:var(--ink-3);font-size:12px}
+
+/* ------------------------------------------------------------------ detail */
+.side{position:sticky;top:96px;max-height:calc(100vh - 110px);overflow-y:auto}
+.detail{font-size:13px}
+.d-head{padding:10px 12px;border-bottom:1px solid var(--line-soft);background:var(--surface-2)}
+.d-title{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:baseline}
+.d-title h3{margin:0;font-size:14px;font-weight:600}
+.d-id{font-family:var(--mono);font-size:11px;color:var(--ink-3);
+  border:1px solid var(--line);border-radius:3px;padding:0 4px}
+.d-meta{margin:5px 0 0;display:flex;flex-wrap:wrap;gap:5px}
+.chip{font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid var(--line);
+  background:var(--surface);color:var(--ink-2);white-space:nowrap}
+.chip.cat{border-color:color-mix(in srgb,var(--accent) 35%,transparent);
+  background:var(--accent-soft);color:var(--accent-ink)}
+.chip.conf-high{border-color:color-mix(in srgb,var(--ok) 40%,transparent);background:var(--ok-soft);color:var(--ok)}
+.chip.conf-medium{border-color:color-mix(in srgb,var(--pending) 40%,transparent);background:var(--pending-soft);color:var(--pending)}
+.chip.conf-low{border-color:color-mix(in srgb,var(--manual) 40%,transparent);background:var(--manual-soft);color:var(--manual)}
+.chip.st-pending{background:var(--pending-soft);color:var(--pending);border-color:color-mix(in srgb,var(--pending) 35%,transparent)}
+.chip.st-approved{background:var(--ok-soft);color:var(--ok);border-color:color-mix(in srgb,var(--ok) 35%,transparent)}
+.chip.st-rejected{background:var(--reject-soft);color:var(--reject);border-color:color-mix(in srgb,var(--reject) 40%,transparent)}
+.chip.st-manual{background:var(--manual-soft);color:var(--manual);border-color:color-mix(in srgb,var(--manual) 35%,transparent)}
+.d-body{padding:10px 12px 12px;display:grid;gap:10px}
+.d-body h4{margin:0 0 3px;font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;
+  color:var(--ink-3);font-weight:600}
+.pane-pdf{background:var(--paper);border:1px solid var(--paper-edge);border-radius:3px;overflow:hidden}
+.pane-pdf img{display:block;width:100%;height:auto;mix-blend-mode:multiply}
+.mini{background:var(--paper);border:1px solid var(--paper-edge);border-radius:3px;
+  overflow-x:auto;min-height:44px}
+.mini svg{display:block;width:100%!important;height:auto!important}
+.mini.tall{min-height:120px}
+.reason{margin:0;font-size:12.5px;color:var(--ink-2);line-height:1.7}
+.lowconf{margin:0;font-size:12px;padding:7px 9px;border-radius:3px;
+  background:var(--manual-soft);color:var(--manual);
+  border-left:3px solid var(--manual)}
+.fix{margin:0;font-size:12.5px;color:var(--ink);background:var(--accent-soft);
+  border-left:3px solid var(--accent);padding:7px 9px;border-radius:0 3px 3px 0}
+.evgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.side .evgrid{grid-template-columns:1fr}
+@media (max-width:520px){.evgrid{grid-template-columns:1fr}}
+.ev{margin:0;font-family:var(--mono);font-size:10.5px;line-height:1.55;white-space:pre;
+  overflow-x:auto;background:var(--bg-sunk);border:1px solid var(--line-soft);
+  border-radius:3px;padding:7px 8px;color:var(--ink-2)}
+.ev.prop{background:color-mix(in srgb,var(--newnote) 8%,var(--bg-sunk));
+  border-color:color-mix(in srgb,var(--newnote) 30%,transparent);color:var(--ink)}
+.acts{display:flex;flex-wrap:wrap;gap:6px}
+.btn{appearance:none;font:inherit;font-size:12.5px;padding:6px 11px;border-radius:var(--radius);
+  border:1px solid var(--line);background:var(--surface);color:var(--ink-2);cursor:pointer;
+  display:inline-flex;align-items:center;gap:6px}
+.btn:hover{background:var(--bg-sunk);color:var(--ink)}
+.btn kbd{pointer-events:none}
+.btn.approve[aria-pressed="true"]{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.reject[aria-pressed="true"]{background:var(--reject);border-color:var(--reject);color:#fff}
+.btn.manual[aria-pressed="true"]{background:var(--manual);border-color:var(--manual);color:#fff}
+.btn.ghost{font-size:11.5px;padding:4px 8px}
+.hintrow{display:flex;gap:6px}
+.hintrow input{flex:1;min-width:0;font:inherit;font-size:12.5px;padding:6px 8px;
+  border:1px solid var(--line);border-radius:var(--radius);background:var(--surface-2);color:var(--ink)}
+.hintrow input::placeholder{color:var(--ink-3)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:90;
+  background:var(--ink);color:var(--bg);font-size:12.5px;padding:7px 14px;border-radius:999px;
+  box-shadow:var(--shadow)}
+.empty{padding:26px 14px;text-align:center;color:var(--ink-3);font-size:12.5px}
+
+/* ------------------------------------------------------------------ list */
+.mlist{display:grid;gap:3px}
+.mrow{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;
+  text-align:left;font:inherit;font-size:12px;padding:5px 8px;border-radius:3px;
+  border:1px solid transparent;background:transparent;cursor:pointer;color:var(--ink-2);width:100%}
+.mrow:hover{background:var(--bg-sunk)}
+.mrow[aria-current="true"]{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 40%,transparent);color:var(--ink)}
+.mrow .mid{font-family:var(--mono);font-size:10.5px;color:var(--ink-3)}
+.mrow .dot{width:8px;height:8px;border-radius:50%;background:var(--pending);flex:none}
+.mrow[data-state="approved"] .dot{background:var(--ok)}
+.mrow[data-state="rejected"] .dot{background:var(--reject)}
+.mrow[data-state="manual"] .dot{background:var(--manual)}
+
+/* ------------------------------------------------------------------ C pane */
+.c-top{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media (max-width:900px){.c-top{grid-template-columns:1fr}}
+.c-mid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px}
+@media (max-width:900px){.c-mid{grid-template-columns:1fr}}
+.c-pane h4{margin:0 0 4px;font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;
+  color:var(--ink-3);font-weight:600}
+.c-nav{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.c-pos{font-family:var(--mono);font-size:11.5px;color:var(--ink-3)}
+.minimap{display:grid;gap:2px;font-size:0}
+.mm-row{display:grid;grid-template-columns:34px repeat(13,minmax(0,1fr));gap:2px;align-items:stretch}
+.mm-head{font-size:9.5px;font-family:var(--mono);color:var(--ink-3);text-align:center;
+  padding:1px 0;line-height:1.3}
+.mm-lab{font-size:10px;font-family:var(--mono);color:var(--ink-3);display:flex;align-items:center}
+.mm-cell{border:1px solid var(--line-soft);border-radius:2px;background:var(--surface-2);
+  height:20px;padding:0;cursor:default;position:relative}
+.mm-cell[data-st="UNDERFULL"],.mm-cell[data-st="OVERFULL"]{background:var(--bg-sunk);border-color:var(--line)}
+.mm-cell[data-mark]{cursor:pointer;background:var(--pending-soft);border-color:color-mix(in srgb,var(--pending) 45%,transparent)}
+.mm-cell[data-mark][data-state="approved"]{background:var(--ok-soft);border-color:color-mix(in srgb,var(--ok) 45%,transparent)}
+.mm-cell[data-mark][data-state="rejected"]{background:var(--reject-soft);border-color:color-mix(in srgb,var(--reject) 50%,transparent);border-style:dashed}
+.mm-cell[data-mark][data-state="manual"]{background:var(--manual-soft);border-color:color-mix(in srgb,var(--manual) 45%,transparent)}
+.mm-cell[aria-current="true"]{outline:2px solid var(--accent);outline-offset:1px}
+.mm-legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:var(--ink-3);margin-top:6px}
+.mm-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;
+  vertical-align:-1px;border:1px solid var(--line)}
+
+/* ---------------------------------------------------------------- popover */
+.pop{position:fixed;z-index:80;max-width:min(430px,92vw);background:var(--surface);
+  border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);
+  padding:8px 10px;font-size:12px;pointer-events:none}
+.pop h5{margin:0 0 4px;font-size:12px;font-weight:600;display:flex;gap:6px;align-items:baseline}
+.pop .pop-reason{margin:6px 0 0;color:var(--ink-2);font-size:11.5px;line-height:1.6}
+.pop .mini{margin-top:5px}
+
+/* ---------------------------------------------------------------- compare */
+.cmp{margin-top:22px}
+.cmp table{width:100%;border-collapse:collapse;font-size:12.5px}
+.cmp-scroll{overflow-x:auto}
+.cmp th,.cmp td{border:1px solid var(--line-soft);padding:7px 9px;text-align:left;vertical-align:top}
+.cmp thead th{background:var(--surface-2);font-weight:600;font-size:12px;white-space:nowrap}
+.cmp tbody th{background:var(--surface-2);font-weight:500;white-space:nowrap;color:var(--ink-2)}
+.cmp td{color:var(--ink-2)}
+.cmp .verdict{font-weight:500;color:var(--ink)}
+.notes{margin-top:18px;font-size:12px;color:var(--ink-3);line-height:1.75}
+.notes h3{font-size:12.5px;color:var(--ink-2);margin:0 0 4px}
+.notes ul{margin:0;padding-left:1.2em}
+.perf{position:fixed;right:10px;bottom:10px;z-index:70;font-family:var(--mono);font-size:10.5px;
+  color:var(--ink-3);background:color-mix(in srgb,var(--surface) 88%,transparent);
+  border:1px solid var(--line-soft);border-radius:3px;padding:3px 7px;pointer-events:none}
+
+/* ------------------------------------------------------------ focus overlay */
+/* 案A/B で選択中の 1 件を、案C 上段と同じ 3 面横並びで拡大表示する。 */
+.focus-overlay{position:fixed;inset:0;z-index:100;display:flex;align-items:flex-start;
+  justify-content:center;padding:5vh 16px;overflow-y:auto}
+.focus-overlay[hidden]{display:none}
+.focus-scrim{position:fixed;inset:0;background:color-mix(in srgb,var(--ink) 55%,transparent)}
+.focus-card{position:relative;z-index:1;width:100%;max-width:1400px;max-height:90vh;
+  overflow-y:auto;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  box-shadow:var(--shadow);display:flex;flex-direction:column}
+.focus-bar{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;gap:8px 14px;
+  align-items:center;justify-content:space-between;padding:9px 14px;
+  border-bottom:1px solid var(--line-soft);background:var(--surface)}
+.focus-bar .sub{font-size:12px;color:var(--ink-3);font-family:var(--mono)}
+.focus-body{padding:12px 14px 16px}
+body.focus-open{overflow:hidden}
+/* 現状/提案後の 2 面だけ、幅 100%!important の既定 (.mini svg) を
+   px 指定で上書きして縮尺を揃える（JS が --mw を設定）。 */
+.mini.mini-scaled svg{width:var(--mw,100%)!important}
+</style>
+
+<div class="omr" id="omr">
+  <header class="app-head">
+    <div class="head-grid">
+      <div class="brand">
+        <h1>OMR 校正レビュー <span class="dim">— レイアウト 3 案の比較モック</span></h1>
+        <p class="lede">Audiveris が PDF から起こした MusicXML を、AI のマークと修正提案つきで 1 セル（パート×小節）ずつ承認・拒否するツールの UI 比較。譜面・画像・提案はすべて実データ（Korngold 弦楽四重奏曲第 2 番 第 1 楽章 p.1）。</p>
+      </div>
+      <div class="head-tools">
+        <div class="seg" role="tablist" aria-label="レイアウト案">
+          <button role="tab" id="tab-A" aria-selected="true" aria-controls="pane-A" data-tab="A">案A 対訳</button>
+          <button role="tab" id="tab-B" aria-selected="false" aria-controls="pane-B" data-tab="B">案B ページ並置</button>
+          <button role="tab" id="tab-C" aria-selected="false" aria-controls="pane-C" data-tab="C">案C キュー</button>
+        </div>
+        <div class="seg" role="group" aria-label="レビューフェーズ">
+          <button id="ph-1" data-phase="1" aria-pressed="true">① 構造</button>
+          <button id="ph-2" data-phase="2" aria-pressed="false">② 音符</button>
+        </div>
+        <div class="counters" id="counters" aria-live="polite"></div>
+      </div>
+    </div>
+    <div class="keys"><div class="keys-in">
+      <span><kbd>j</kbd><kbd>k</kbd> 次 / 前のマーク</span>
+      <span><kbd>a</kbd> 承認</span>
+      <span><kbd>r</kbd> 拒否</span>
+      <span><kbd>m</kbd> 要手修正</span>
+      <span><kbd>u</kbd> 未決に戻す</span>
+      <span><kbd>h</kbd> ヒント入力へ</span>
+      <span><kbd>f</kbd> 拡大表示</span>
+      <span>マークにホバー → 提案後の 1 小節</span>
+    </div></div>
+  </header>
+
+  <div class="wrap">
+    <section class="pane" id="pane-A" role="tabpanel" aria-labelledby="tab-A">
+      <div class="layout-a">
+        <div class="col-main" id="a-main"></div>
+        <aside class="side" id="a-side"></aside>
+      </div>
+    </section>
+
+    <section class="pane" id="pane-B" role="tabpanel" aria-labelledby="tab-B" hidden>
+      <div class="layout-b">
+        <div class="card" id="b-page">
+          <div class="card-head"><h3>原本 PDF · p.1</h3><span class="sub">全 13 小節 × 4 パート</span></div>
+          <div class="card-body"><div class="media"><div class="media-in" id="b-page-in"></div></div></div>
+        </div>
+        <div class="col-main" id="b-main"></div>
+        <aside class="side" id="b-side"></aside>
+      </div>
+    </section>
+
+    <section class="pane" id="pane-C" role="tabpanel" aria-labelledby="tab-C" hidden>
+      <div class="layout-c" id="c-root"></div>
+    </section>
+
+    <section class="cmp card" id="cmp">
+      <div class="card-head"><h3>3 案の比較</h3><span class="sub">実際に作って分かった事実ベース</span></div>
+      <div class="card-body cmp-scroll">
+        <table>
+          <thead><tr><th>観点</th><th>案A 対訳ビュー</th><th>案B ページ並置</th><th>案C キュー駆動</th></tr></thead>
+          <tbody id="cmp-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="notes" id="notes"></div>
+  </div>
+
+  <div class="perf" id="perf" hidden></div>
+
+  <div class="focus-overlay" id="focus-overlay" role="dialog" aria-modal="true"
+    aria-label="マークの拡大表示" hidden>
+    <div class="focus-scrim" id="focus-scrim"></div>
+    <div class="focus-card" id="focus-card" tabindex="-1">
+      <div class="focus-bar">
+        <div class="c-nav">
+          <button class="btn ghost" data-nav="prev">← 前 <kbd>k</kbd></button>
+          <button class="btn ghost" data-nav="next">次 <kbd>j</kbd> →</button>
+          <span class="c-pos" id="f-pos"></span>
+        </div>
+        <span class="sub" id="f-target"></span>
+        <button class="btn ghost" data-act="close-focus">閉じる <kbd>Esc</kbd></button>
+      </div>
+      <div class="focus-body" id="focus-body"></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/opensheetmusicdisplay@1.9.9/build/opensheetmusicdisplay.min.js"></script>
+<script>
+(function () {
+'use strict';
+var DATA = __MOCK_DATA__;
+var PARTS = DATA.partIds;
+
+/* ------------------------------------------------------------------ state */
+var state = {
+  tab: 'A',
+  phase: 1,
+  sel: null,
+  focus: false,    // フォーカス表示（3 面拡大オーバーレイ）が開いているか
+  decisions: {},   // markId -> approved | rejected | manual
+};
+var markById = {};
+DATA.marks.forEach(function (m) { markById[m.id] = m; });
+var markAtCell = {};
+DATA.marks.forEach(function (m) {
+  if (m.scope === 'cell') markAtCell[m.idx + ':' + m.part] = m.id;
+});
+var stackMarkAt = {};
+DATA.marks.forEach(function (m) { if (m.scope === 'stack') stackMarkAt[m.idx] = m.id; });
+
+function phaseMarks(ph) {
+  return DATA.marks.filter(function (m) { return m.phase === (ph || state.phase); });
+}
+// ② 音符フェーズは「構造を確定済み」の XML が土台。① では S1 を承認した時点で切り替わる。
+function baseName() { return (state.phase === 2 || state.decisions.S1 === 'approved') ? 'fixed' : 'raw'; }
+
+function measureXml(idx, part, form) {
+  var base = baseName();
+  var mid = markAtCell[idx + ':' + part];
+  if (mid && state.decisions[mid] === 'approved' && DATA.proposals[mid]) {
+    var p = DATA.proposals[mid][base] || DATA.proposals[mid].fixed;
+    return p[form] || p.inline;
+  }
+  var rec = DATA.measures[idx + ':' + part];
+  var item = (base === 'fixed' && rec.fixed) ? rec.fixed : rec.raw;
+  return item[form] || item.inline;
+}
+
+function systemXml(sys) {
+  var out = DATA.xmlHead;
+  for (var pi = 0; pi < PARTS.length; pi++) {
+    var pid = PARTS[pi];
+    out += '<part id="' + pid + '">';
+    for (var i = 0; i < sys.idxs.length; i++) {
+      out += measureXml(sys.idxs[i], pid, i === 0 ? 'standalone' : 'inline');
+    }
+    out += '</part>';
+  }
+  return out + '</score-partwise>';
+}
+
+/* --------------------------------------------------------------- OSMD glue */
+var OSMD_OPTS = {
+  backend: 'svg', autoResize: false, drawTitle: false, drawSubtitle: false,
+  drawComposer: false, drawLyricist: false, drawCredits: false,
+  drawPartNames: true, drawPartAbbreviations: false, drawMeasureNumbers: false,
+  autoBeam: false, renderSingleHorizontalStaffline: true, pageFormat: 'Endless',
+  drawingParameters: 'compacttight'
+};
+function newOsmd(host) {
+  var o = new opensheetmusicdisplay.OpenSheetMusicDisplay(host, OSMD_OPTS);
+  try {
+    o.EngravingRules.PageTopMargin = 0.8;
+    o.EngravingRules.PageBottomMargin = 0.8;
+    o.EngravingRules.PageLeftMargin = 0.8;
+    o.EngravingRules.PageRightMargin = 0.8;
+    o.EngravingRules.InstrumentLabelTextHeight = 1.4;
+  } catch (e) { /* 版によっては無い */ }
+  return o;
+}
+
+var lastRenderMs = 0;
+var staffPxSeen = {};
+
+/** 描画済み SVG を幅 100% で拡縮できるようにし、px/unit を返す。 */
+function fitSvg(osmd, host) {
+  var svg = host.querySelector('svg');
+  if (!svg) return null;
+  var w = svg.width.baseVal.value || svg.getBoundingClientRect().width;
+  var h = svg.height.baseVal.value || svg.getBoundingClientRect().height;
+  if (!svg.getAttribute('viewBox')) svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+  svg.setAttribute('preserveAspectRatio', 'xMinYMin meet');
+  svg.removeAttribute('width'); svg.removeAttribute('height');
+  svg.style.width = '100%'; svg.style.height = 'auto';
+  var pages = osmd.GraphicSheet && osmd.GraphicSheet.MusicPages;
+  var units = pages && pages[0] ? pages[0].PositionAndShape.Size.width : 0;
+  return { svg: svg, w: w, h: h, upp: units > 0 ? w / units : 10 };
+}
+
+var SVGNS = 'http://www.w3.org/2000/svg';
+function svgEl(name, attrs) {
+  var e = document.createElementNS(SVGNS, name);
+  for (var k in attrs) if (attrs[k] != null) e.setAttribute(k, attrs[k]);
+  return e;
+}
+
+/** OSMD 1 小節 × 1 譜表 の矩形（OSMD unit）。 */
+function cellRect(osmd, local, staff) {
+  var list = osmd.GraphicSheet && osmd.GraphicSheet.MeasureList;
+  if (!list || !list[local] || !list[local][staff]) return null;
+  var ps = list[local][staff].PositionAndShape;
+  var ax = ps.AbsolutePosition.x, ay = ps.AbsolutePosition.y;
+  var x = ax + (ps.BorderLeft || 0);
+  var w = (ps.BorderRight || 0) - (ps.BorderLeft || 0);
+  if (!(w > 0)) w = 6;
+  // AbsolutePosition.y は五線の一番上の線。五線 = 4 unit。上下に余白を足す。
+  return { x: x, y: ay - 1.6, w: w, h: 4 + 3.2 };
+}
+
+function stateOf(id) { return state.decisions[id] || 'pending'; }
+var STATE_COLOR = {
+  pending: 'var(--pending)', approved: 'var(--ok)',
+  rejected: 'var(--reject)', manual: 'var(--manual)'
+};
+
+var hatchSeq = 0;
+/** 段の SVG にマーク矩形と小節番号を重ねる。 */
+function decorate(osmd, host, sys, opts) {
+  var fit = fitSvg(osmd, host);
+  if (!fit) return;
+  var upp = fit.upp;
+  var svg = fit.svg;
+  var old = svg.querySelector('.omr-marks');
+  if (old) old.parentNode.removeChild(old);
+  var g = svgEl('g', { 'class': 'omr-marks' });
+
+  var hid = 'omr-hatch-' + (++hatchSeq);
+  var defs = svgEl('defs', null);
+  var pat = svgEl('pattern', { id: hid, width: 6, height: 6,
+    patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' });
+  pat.appendChild(svgEl('rect', { width: 6, height: 6, fill: 'none' }));
+  pat.appendChild(svgEl('line', { x1: 0, y1: 0, x2: 0, y2: 6,
+    stroke: 'var(--manual)', 'stroke-width': 2, opacity: .22 }));
+  defs.appendChild(pat); g.appendChild(defs);
+
+  // 小節番号 (文書順 idx)
+  for (var i = 0; i < sys.idxs.length; i++) {
+    var r0 = cellRect(osmd, i, 0);
+    if (!r0) continue;
+    var t = svgEl('text', { x: (r0.x + 0.4) * upp, y: (r0.y - 0.5) * upp,
+      'font-size': Math.max(7, 1.5 * upp), 'font-family': 'IBM Plex Mono, monospace',
+      fill: 'var(--ink-3)' });
+    t.textContent = 'm.' + sys.idxs[i];
+    g.appendChild(t);
+  }
+
+  // 淡色マーク (提案データ無し)
+  DATA.faint.forEach(function (f) {
+    var li = sys.idxs.indexOf(f.idx);
+    if (li < 0) return;
+    var r = cellRect(osmd, li, PARTS.indexOf(f.part));
+    if (!r) return;
+    var rect = svgEl('rect', { x: r.x * upp, y: r.y * upp, width: r.w * upp, height: r.h * upp,
+      rx: 2, fill: 'var(--faint)', 'fill-opacity': .07, stroke: 'var(--faint)',
+      'stroke-width': 1, 'stroke-dasharray': '3 3', 'stroke-opacity': .55 });
+    rect.setAttribute('data-faint', f.idx + ':' + f.part);
+    var ttl = svgEl('title', null);
+    ttl.textContent = 'm.' + f.idx + ' ' + DATA.partLabel[f.part] + ' — ' + f.status +
+      '（モックでは m.5–8 のみ提案データあり）';
+    rect.appendChild(ttl);
+    g.appendChild(rect);
+  });
+
+  // 本マーク
+  phaseMarks().forEach(function (mk) {
+    var li = sys.idxs.indexOf(mk.idx);
+    if (li < 0) return;
+    var r;
+    if (mk.scope === 'stack') {
+      var a = cellRect(osmd, li, 0), b = cellRect(osmd, li, PARTS.length - 1);
+      if (!a || !b) return;
+      r = { x: a.x, y: a.y, w: a.w, h: (b.y + b.h) - a.y };
+    } else {
+      r = cellRect(osmd, li, PARTS.indexOf(mk.part));
+      if (!r) return;
+    }
+    var st = stateOf(mk.id);
+    var col = STATE_COLOR[st];
+    var sel = state.sel === mk.id;
+    var rect = svgEl('rect', {
+      x: r.x * upp, y: r.y * upp, width: r.w * upp, height: r.h * upp, rx: 2,
+      fill: mk.confidence === 'low' && st === 'pending' ? 'url(#' + hid + ')' : col,
+      'fill-opacity': mk.confidence === 'low' && st === 'pending' ? 1 : (st === 'rejected' ? .05 : .12),
+      stroke: col, 'stroke-width': sel ? 2.4 : 1.4,
+      'stroke-dasharray': st === 'rejected' ? '4 3' : null
+    });
+    rect.setAttribute('data-mark', mk.id);
+    rect.style.cursor = 'pointer';
+    rect.style.pointerEvents = 'all';
+    if (sel) {
+      g.appendChild(svgEl('rect', { x: r.x * upp - 2, y: r.y * upp - 2,
+        width: r.w * upp + 4, height: r.h * upp + 4, rx: 3, fill: 'none',
+        stroke: 'var(--accent)', 'stroke-width': 1.6, 'stroke-opacity': .8 }));
+    }
+    g.appendChild(rect);
+  });
+
+  svg.appendChild(g);
+
+  if (opts && opts.measure) {
+    var r1 = cellRect(osmd, 0, 0);
+    if (r1) {
+      var px = (fit.w ? host.getBoundingClientRect().width / fit.w : 1) * 4 * upp;
+      staffPxSeen[opts.measure] = Math.round(px * 10) / 10;
+    }
+  }
+}
+
+/* ------------------------------------------------------- 単一小節の事前描画 */
+var miniHost = document.createElement('div');
+miniHost.style.cssText = 'position:absolute;left:-10000px;top:0;width:520px';
+document.getElementById('omr').appendChild(miniHost);
+var miniOsmd = null;
+var miniCache = {};
+
+function oneMeasureXml(mk, which, base) {
+  // which: 'cur' | 'prop'
+  if (mk.scope === 'stack') {
+    var out = DATA.xmlHead;
+    PARTS.forEach(function (pid) {
+      var m = which === 'prop' ? DATA.s1[pid].standalone
+        : DATA.measures[mk.idx + ':' + pid].raw.standalone;
+      out += '<part id="' + pid + '">' + m + '</part>';
+    });
+    return out + '</score-partwise>';
+  }
+  var pid2 = mk.part;
+  var body;
+  if (which === 'prop') {
+    body = DATA.proposals[mk.id].fixed.standalone;
+  } else {
+    var rec = DATA.measures[mk.idx + ':' + pid2];
+    var item = (base === 'fixed' && rec.fixed) ? rec.fixed : rec.raw;
+    body = item.standalone;
+  }
+  return DATA.xmlHeadFor[pid2] + '<part id="' + pid2 + '">' + body + '</part></score-partwise>';
+}
+
+/* miniOsmd は 1 つを使い回すので、描画要求は必ず直列に流す。
+   （並行に load() を投げると後勝ちになり、全部が同じ SVG になってしまう） */
+var miniQueue = [];
+var miniBusy = false;
+function miniPump() {
+  if (miniBusy || !miniQueue.length) return;
+  miniBusy = true;
+  var job = miniQueue.shift();
+  if (miniCache[job.key]) {
+    miniBusy = false; job.cb(miniCache[job.key]); miniPump(); return;
+  }
+  if (!miniOsmd) miniOsmd = newOsmd(miniHost);
+  var done = function (html) {
+    miniCache[job.key] = html;
+    miniBusy = false;
+    job.cb(html);
+    miniPump();
+  };
+  try {
+    miniOsmd.load(job.xml).then(function () {
+      miniOsmd.render();
+      fitSvg(miniOsmd, miniHost);
+      done(miniHost.innerHTML);
+    }).catch(function () { done('<p class="loading">描画できませんでした</p>'); });
+  } catch (e) { done('<p class="loading">描画できませんでした</p>'); }
+}
+function miniSvg(mk, which, cb) {
+  var base = which === 'cur' ? baseName() : 'fixed';
+  var key = mk.id + ':' + which + ':' + base;
+  if (miniCache[key]) { cb(miniCache[key]); return; }
+  miniQueue.push({ key: key, xml: oneMeasureXml(mk, which, base), cb: cb });
+  miniPump();
+}
+
+function fillMini(el, mk, which) {
+  if (!el) return;
+  el.innerHTML = '<p class="loading">…</p>';
+  miniSvg(mk, which, function (html) { el.innerHTML = html; });
+}
+
+/* 「現在の XML」「提案後」を同じ縮尺で並べる版。3 面横並び（案C 上段 /
+   フォーカス表示）でだけ使う。右の細い詳細パネルは fillMini（幅 100%）のまま。 */
+function fillMiniPaired(container, mk) {
+  var curEl = container.querySelector('[data-mini="cur"]');
+  var propEl = container.querySelector('[data-mini="prop"]');
+  if (!curEl && !propEl) return;
+  function onReady() { syncPairScale(container, mk); }
+  if (curEl) {
+    curEl.innerHTML = '<p class="loading">…</p>';
+    miniSvg(mk, 'cur', function (html) { curEl.innerHTML = html; onReady(); });
+  }
+  if (propEl) {
+    propEl.innerHTML = '<p class="loading">…</p>';
+    miniSvg(mk, 'prop', function (html) { propEl.innerHTML = html; onReady(); });
+  }
+}
+/** 2 つの mini SVG の viewBox 幅から共通の px/unit を決め、幅だけ揃えて
+    設定する（高さは svg の aspect ratio に沿って auto で決まる）。
+    小さい方は面の中で左寄せになり、余白が残る。 */
+function syncPairScale(container, mk) {
+  var curEl = container.querySelector('[data-mini="cur"]');
+  var propEl = container.querySelector('[data-mini="prop"]');
+  if (!curEl || !propEl) return;
+  var curSvg = curEl.querySelector('svg');
+  var propSvg = propEl.querySelector('svg');
+  if (!curSvg || !propSvg) return;
+  var vbCur = curSvg.viewBox && curSvg.viewBox.baseVal;
+  var vbProp = propSvg.viewBox && propSvg.viewBox.baseVal;
+  if (!vbCur || !vbProp || !(vbCur.width > 0) || !(vbProp.width > 0)) return;
+  var availW = curEl.clientWidth || propEl.clientWidth;
+  if (!(availW > 0)) return;
+  var maxW = Math.max(vbCur.width, vbProp.width);
+  var scale = availW / maxW;
+  // 五線 1 段 = 4 OSMD unit = viewBox 上で 40（zoom 1 では 10px/unit）。viewBox の高さは
+  // 余白や符幹を含むので五線の高さの代わりには使えない。面が広いときだけ上限をかける。
+  var STAFF_VB = 40, MAX_STAFF_PX = 56;
+  if (STAFF_VB * scale > MAX_STAFF_PX) scale = MAX_STAFF_PX / STAFF_VB;
+  if (!(scale > 0) || !isFinite(scale)) return;
+  curSvg.style.setProperty('--mw', Math.max(1, vbCur.width * scale) + 'px');
+  propSvg.style.setProperty('--mw', Math.max(1, vbProp.width * scale) + 'px');
+}
+
+function prerenderAll() {
+  var jobs = [];
+  DATA.marks.forEach(function (m) { jobs.push([m, 'cur'], [m, 'prop']); });
+  var i = 0;
+  function step() {
+    if (i >= jobs.length) return;
+    var j = jobs[i++];
+    miniSvg(j[0], j[1], function () {
+      (window.requestIdleCallback || window.setTimeout)(step, 1);
+    });
+  }
+  step();
+}
+
+/* ------------------------------------------------------------- PDF overlay */
+function pdfBoxes(container, geom, sys) {
+  Array.prototype.slice.call(container.querySelectorAll('.box')).forEach(function (b) {
+    b.parentNode.removeChild(b);
+  });
+  var mk = state.sel ? markById[state.sel] : null;
+  if (!mk) return;
+  if (sys && sys.idxs.indexOf(mk.idx) < 0) return;
+  var key = mk.scope === 'stack' ? String(mk.idx) : (mk.idx + ':' + mk.part);
+  var r = mk.scope === 'stack' ? geom.stacks[key] : geom.cells[key];
+  if (!r) return;
+  var d = document.createElement('div');
+  d.className = 'box';
+  d.style.cssText = 'left:' + r.l + '%;top:' + r.t + '%;width:' + r.w + '%;height:' + r.h + '%';
+  container.appendChild(d);
+}
+
+/* ------------------------------------------------------------- 詳細パネル */
+function detailHtml(mk, prefix) {
+  var st = stateOf(mk.id);
+  var confLabel = { high: '確信度 高', medium: '確信度 中', low: '確信度 低' }[mk.confidence];
+  var stLabel = { pending: '未決', approved: '承認済み', rejected: '拒否', manual: '要手修正' }[st];
+  var scopeLabel = mk.scope === 'stack' ? 'スタック（m.' + mk.idx + ' 全パート）'
+    : 'セル m.' + mk.idx + ' · ' + mk.part_full;
+  var h = '';
+  h += '<div class="d-head"><div class="d-title">';
+  h += '<span class="d-id">' + mk.id + '</span><h3>' + esc(mk.title) + '</h3>';
+  h += '<button class="btn ghost" type="button" data-act="open-focus" data-id="' + mk.id +
+    '">拡大 <kbd>f</kbd></button>';
+  h += '</div>';
+  h += '<div class="d-meta">';
+  h += '<span class="chip">' + esc(scopeLabel) + '</span>';
+  h += '<span class="chip cat">' + esc(mk.category) + '</span>';
+  h += '<span class="chip conf-' + mk.confidence + '">' + confLabel + '</span>';
+  h += '<span class="chip st-' + st + '">' + stLabel + '</span>';
+  h += '</div></div>';
+  h += '<div class="d-body">';
+  h += '<div><h4>原本 PDF（該当セル）</h4><div class="pane-pdf"><img alt="原本の切り抜き m.' +
+    mk.idx + '" src="' + mk.cell_img + '"></div></div>';
+  h += '<div><h4>現在の XML</h4><div class="mini' + (mk.scope === 'stack' ? ' tall' : '') +
+    '" data-mini="cur"></div></div>';
+  h += '<div><h4>提案後（変更箇所は<span style="color:var(--newnote)"> 橙</span>）</h4>' +
+    '<div class="mini' + (mk.scope === 'stack' ? ' tall' : '') + '" data-mini="prop"></div></div>';
+  h += '<p class="reason">' + esc(mk.reason) + '</p>';
+  if (mk.lowconf_note) h += '<p class="lowconf">確信度 低 — ' + esc(mk.lowconf_note) + '</p>';
+  h += '<p class="fix">提案: ' + esc(mk.fix) + '</p>';
+  h += '<div><h4>イベント列（現状 / 提案後）</h4><div class="evgrid">' +
+    '<pre class="ev">' + esc(mk.cur_text) + '</pre>' +
+    '<pre class="ev prop">' + esc(mk.prop_text) + '</pre></div></div>';
+  h += '<div class="acts">' +
+    btn('approve', 'approved', mk.id, '承認', 'a') +
+    btn('reject', 'rejected', mk.id, '拒否', 'r') +
+    btn('manual', 'manual', mk.id, '要手修正', 'm') +
+    '<button class="btn ghost" data-act="pending" data-id="' + mk.id + '">未決に戻す <kbd>u</kbd></button>' +
+    '</div>';
+  h += '<div class="hintrow"><input id="' + prefix + '-hint" class="hint-input" type="text" ' +
+    'placeholder="ヒント: 例) 3 拍目は B♭" aria-label="再提案のヒント">' +
+    '<button class="btn" data-act="reprompt">再提案</button></div>';
+  h += '</div>';
+  return h;
+}
+function btn(cls, act, id, label, key) {
+  return '<button class="btn ' + cls + '" data-act="' + act + '" data-id="' + id +
+    '" aria-pressed="' + (stateOf(id) === act) + '">' + label + ' <kbd>' + key + '</kbd></button>';
+}
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+  });
+}
+
+function renderDetail(host, prefix) {
+  var ph = phaseMarks();
+  if (!state.sel || !markById[state.sel] || markById[state.sel].phase !== state.phase) {
+    host.innerHTML = '<div class="card"><div class="card-head"><h3>マーク</h3>' +
+      '<span class="sub">' + ph.length + ' 件</span></div>' +
+      '<div class="card-body">' + listHtml() + '</div></div>' +
+      '<div class="card"><p class="empty">マークを選ぶと、原本の拡大・現状・提案後がここに並びます。</p></div>';
+    return;
+  }
+  var mk = markById[state.sel];
+  host.innerHTML = '<div class="card detail">' + detailHtml(mk, prefix) + '</div>' +
+    '<div class="card"><div class="card-head"><h3>このフェーズのマーク</h3>' +
+    '<span class="sub">' + ph.length + ' 件</span></div>' +
+    '<div class="card-body">' + listHtml() + '</div></div>';
+  fillMini(host.querySelector('[data-mini="cur"]'), mk, 'cur');
+  fillMini(host.querySelector('[data-mini="prop"]'), mk, 'prop');
+}
+
+function listHtml() {
+  var h = '<div class="mlist">';
+  phaseMarks().forEach(function (m) {
+    h += '<button class="mrow" data-id="' + m.id + '" data-state="' + stateOf(m.id) +
+      '" aria-current="' + (state.sel === m.id) + '">' +
+      '<span class="dot"></span>' +
+      '<span><span class="mid">' + m.id + ' · m.' + m.idx + ' ' + esc(m.part_label) + '</span> ' +
+      esc(m.title) + '</span>' +
+      '<span class="mid">' + { high: '高', medium: '中', low: '低' }[m.confidence] + '</span>' +
+      '</button>';
+  });
+  return h + '</div>';
+}
+
+/* ------------------------------------------------------------------ tab A */
+var osmdA = {}, hostA = {}, pdfA = {};
+function buildA() {
+  var main = document.getElementById('a-main');
+  if (main.childElementCount) return;
+  DATA.systems.forEach(function (sys) {
+    var card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML =
+      '<div class="card-head"><h3>' + esc(sys.label) + '</h3>' +
+      '<span class="sub">Vn1 / Vn2 / Va / Vc</span></div>' +
+      '<div class="card-body">' +
+      '<div class="srow"><p class="srow-label">原本 PDF <span class="tag">600dpi 切り抜き</span></p>' +
+      '<div class="media"><div class="media-in" data-pdf="' + sys.n + '">' +
+      '<img alt="p.1 system ' + sys.n + ' の原本" src="' + sys.img + '"></div></div></div>' +
+      '<div class="srow"><p class="srow-label">現在の XML <span class="tag">OSMD · 1 行描画</span></p>' +
+      '<div class="media"><div class="media-in"><div class="osmd-host" data-osmd="' + sys.n +
+      '"><p class="loading">描画中…</p></div></div></div></div>' +
+      '</div>';
+    main.appendChild(card);
+    hostA[sys.n] = card.querySelector('[data-osmd]');
+    pdfA[sys.n] = card.querySelector('[data-pdf]');
+  });
+}
+function renderA(only) {
+  DATA.systems.forEach(function (sys) {
+    if (only && only !== sys.n) return;
+    var host = hostA[sys.n];
+    if (!osmdA[sys.n]) { host.innerHTML = ''; osmdA[sys.n] = newOsmd(host); }
+    // 同期区間だけを測る（promise をまたぐと headless の仮想時間で値が飛ぶ）
+    var t0 = performance.now();
+    var pr = osmdA[sys.n].load(systemXml(sys));
+    var tParse = performance.now() - t0;
+    pr.then(function () {
+      var t1 = performance.now();
+      osmdA[sys.n].render();
+      decorate(osmdA[sys.n], host, sys, { measure: 'A' });
+      lastRenderMs = tParse + (performance.now() - t1);
+      showPerf();
+    }).catch(function (e) {
+      host.innerHTML = '<p class="loading">OSMD 読み込みエラー: ' + esc(e && e.message) + '</p>';
+    });
+  });
+}
+function paintA() {
+  DATA.systems.forEach(function (sys) {
+    if (osmdA[sys.n] && hostA[sys.n].querySelector('svg')) decorate(osmdA[sys.n], hostA[sys.n], sys, {});
+    if (pdfA[sys.n]) pdfBoxes(pdfA[sys.n], sys, sys);
+  });
+  renderDetail(document.getElementById('a-side'), 'a');
+}
+
+/* ------------------------------------------------------------------ tab B */
+var osmdB = {}, hostB = {};
+function buildB() {
+  var pageIn = document.getElementById('b-page-in');
+  if (!pageIn.childElementCount) {
+    pageIn.innerHTML = '<img alt="原本 p.1 全体" src="' + DATA.page.img + '">';
+  }
+  var main = document.getElementById('b-main');
+  if (main.childElementCount) return;
+  var card = document.createElement('div');
+  card.className = 'card';
+  var inner = '<div class="card-head"><h3>現在の XML · p.1</h3>' +
+    '<span class="sub">OSMD · 段ごとに 1 行</span></div><div class="card-body">';
+  DATA.systems.forEach(function (sys) {
+    inner += '<div class="srow"><p class="srow-label">system ' + sys.n +
+      ' <span class="tag">m.' + sys.idxs[0] + '–' + sys.idxs[sys.idxs.length - 1] + '</span></p>' +
+      '<div class="media"><div class="media-in"><div class="osmd-host" data-osmdb="' + sys.n +
+      '"><p class="loading">描画中…</p></div></div></div></div>';
+  });
+  card.innerHTML = inner + '</div>';
+  main.appendChild(card);
+  DATA.systems.forEach(function (sys) {
+    hostB[sys.n] = card.querySelector('[data-osmdb="' + sys.n + '"]');
+  });
+}
+function renderB(only) {
+  DATA.systems.forEach(function (sys) {
+    if (only && only !== sys.n) return;
+    var host = hostB[sys.n];
+    if (!osmdB[sys.n]) { host.innerHTML = ''; osmdB[sys.n] = newOsmd(host); }
+    var t0 = performance.now();
+    var pr = osmdB[sys.n].load(systemXml(sys));
+    var tParse = performance.now() - t0;
+    pr.then(function () {
+      var t1 = performance.now();
+      osmdB[sys.n].render();
+      decorate(osmdB[sys.n], host, sys, { measure: 'B' });
+      lastRenderMs = tParse + (performance.now() - t1);
+      showPerf();
+    }).catch(function (e) {
+      host.innerHTML = '<p class="loading">OSMD 読み込みエラー</p>';
+    });
+  });
+}
+function paintB() {
+  DATA.systems.forEach(function (sys) {
+    if (osmdB[sys.n] && hostB[sys.n].querySelector('svg')) decorate(osmdB[sys.n], hostB[sys.n], sys, {});
+  });
+  pdfBoxes(document.getElementById('b-page-in'), DATA.page, null);
+  renderDetail(document.getElementById('b-side'), 'b');
+}
+
+/* ------------------------------------------------------------------ tab C */
+function buildC() {
+  var root = document.getElementById('c-root');
+  if (root.childElementCount) return;
+  root.innerHTML =
+    '<div class="card"><div class="card-head" style="justify-content:space-between">' +
+    '<div class="c-nav">' +
+    '<button class="btn ghost" data-nav="prev">← 前 <kbd>k</kbd></button>' +
+    '<button class="btn ghost" data-nav="next">次 <kbd>j</kbd> →</button>' +
+    '<span class="c-pos" id="c-pos"></span></div>' +
+    '<span class="sub" id="c-title"></span></div>' +
+    '<div class="card-body" id="c-body"></div></div>' +
+    '<div class="card"><div class="card-head"><h3>文脈 — 原本の段</h3>' +
+    '<span class="sub" id="c-ctx-label"></span></div>' +
+    '<div class="card-body"><div class="media"><div class="media-in" id="c-ctx"></div></div></div></div>' +
+    '<div class="card"><div class="card-head"><h3>ミニマップ</h3>' +
+    '<span class="sub">行 = パート / 列 = 小節 idx 0–12</span></div>' +
+    '<div class="card-body" id="c-map"></div></div>';
+}
+
+/** 案C 上段〜中段（マーク ID/タイトル/チップ、3 面横並び、理由〜イベント列）の
+    本体 HTML。フォーカス表示（オーバーレイ）とも共有する。hintId はヒント欄の
+    id（案C は "c-hint"、フォーカス表示は "f-hint"）。 */
+function bigDetailHtml(mk, hintId) {
+  var st = stateOf(mk.id);
+  var confLabel = { high: '確信度 高', medium: '確信度 中', low: '確信度 低' }[mk.confidence];
+  var stLabel = { pending: '未決', approved: '承認済み', rejected: '拒否', manual: '要手修正' }[st];
+  var h = '';
+  h += '<div class="d-title" style="margin-bottom:6px"><span class="d-id">' + mk.id + '</span>' +
+    '<h3 style="font-size:15px">' + esc(mk.title) + '</h3></div>';
+  h += '<div class="d-meta" style="margin-bottom:10px">' +
+    '<span class="chip cat">' + esc(mk.category) + '</span>' +
+    '<span class="chip conf-' + mk.confidence + '">' + confLabel + '</span>' +
+    '<span class="chip st-' + st + '">' + stLabel + '</span></div>';
+  h += '<div class="c-top">' +
+    '<div class="c-pane"><h4>原本 PDF</h4><div class="pane-pdf"><img alt="原本の切り抜き" src="' +
+    mk.cell_img + '"></div></div>' +
+    '<div class="c-pane"><h4>現在の XML</h4><div class="mini mini-scaled' +
+    (mk.scope === 'stack' ? ' tall' : '') + '" data-mini="cur"></div></div>' +
+    '<div class="c-pane"><h4>提案後</h4><div class="mini mini-scaled' +
+    (mk.scope === 'stack' ? ' tall' : '') + '" data-mini="prop"></div></div></div>';
+  h += '<div class="c-mid" style="margin-top:12px">';
+  h += '<div style="display:grid;gap:9px"><p class="reason">' + esc(mk.reason) + '</p>' +
+    (mk.lowconf_note ? '<p class="lowconf">確信度 低 — ' + esc(mk.lowconf_note) + '</p>' : '') +
+    '<p class="fix">提案: ' + esc(mk.fix) + '</p>' +
+    '<div class="acts">' +
+    btn('approve', 'approved', mk.id, '承認', 'a') +
+    btn('reject', 'rejected', mk.id, '拒否', 'r') +
+    btn('manual', 'manual', mk.id, '要手修正', 'm') +
+    '<button class="btn ghost" data-act="pending" data-id="' + mk.id + '">未決に戻す <kbd>u</kbd></button>' +
+    '</div>' +
+    '<div class="hintrow"><input class="hint-input" id="' + hintId + '" type="text" ' +
+    'placeholder="ヒント: 例) 3 拍目は B♭" aria-label="再提案のヒント">' +
+    '<button class="btn" data-act="reprompt">再提案</button></div></div>';
+  h += '<div><h4>イベント列（現状 / 提案後）</h4><div class="evgrid">' +
+    '<pre class="ev">' + esc(mk.cur_text) + '</pre>' +
+    '<pre class="ev prop">' + esc(mk.prop_text) + '</pre></div></div>';
+  h += '</div>';
+  return h;
+}
+
+function paintC() {
+  var ph = phaseMarks();
+  if (!state.sel || !markById[state.sel] || markById[state.sel].phase !== state.phase) {
+    state.sel = ph.length ? ph[0].id : null;
+  }
+  var mk = state.sel ? markById[state.sel] : null;
+  var body = document.getElementById('c-body');
+  document.getElementById('c-pos').textContent = mk ?
+    (ph.map(function (m) { return m.id; }).indexOf(mk.id) + 1) + ' / ' + ph.length : '0 / 0';
+  document.getElementById('c-title').textContent = mk ?
+    (mk.scope === 'stack' ? 'm.' + mk.idx + ' 全パート' : 'm.' + mk.idx + ' · ' + mk.part_full) : '';
+  if (!mk) { body.innerHTML = '<p class="empty">このフェーズのマークはありません。</p>'; return; }
+
+  body.innerHTML = bigDetailHtml(mk, 'c-hint');
+  fillMiniPaired(body, mk);
+
+  var sysn = DATA.systemOf[String(mk.idx)];
+  var sys = DATA.systems.filter(function (s) { return s.n === sysn; })[0];
+  document.getElementById('c-ctx-label').textContent = sys.label;
+  var ctx = document.getElementById('c-ctx');
+  ctx.innerHTML = '<img alt="原本 system ' + sys.n + '" src="' + sys.img + '">';
+  pdfBoxes(ctx, sys, sys);
+
+  document.getElementById('c-map').innerHTML = minimapHtml();
+}
+
+function minimapHtml() {
+  var h = '<div class="minimap">';
+  h += '<div class="mm-row"><span class="mm-lab"></span>';
+  for (var i = 0; i <= 12; i++) h += '<span class="mm-head">' + i + '</span>';
+  h += '</div>';
+  PARTS.forEach(function (pid) {
+    h += '<div class="mm-row"><span class="mm-lab">' + DATA.partLabel[pid] + '</span>';
+    for (var i = 0; i <= 12; i++) {
+      var key = i + ':' + pid;
+      var mid = markAtCell[key] || (stackMarkAt[i] || null);
+      var mk = mid ? markById[mid] : null;
+      if (mk && mk.phase !== state.phase) { mk = null; mid = null; }
+      var attrs = ' data-st="' + (DATA.cellStatus[key] || '') + '"';
+      if (mid) attrs += ' data-mark="' + mid + '" data-state="' + stateOf(mid) +
+        '" aria-current="' + (state.sel === mid) + '"';
+      var title = 'm.' + i + ' ' + DATA.partLabel[pid] + ' — ' + (DATA.cellStatus[key] || '?') +
+        (mid ? ' / ' + mid : '');
+      h += '<button class="mm-cell"' + attrs + ' title="' + esc(title) + '"' +
+        (mid ? '' : ' disabled') + '></button>';
+    }
+    h += '</div>';
+  });
+  h += '</div><div class="mm-legend">' +
+    '<span><i style="background:var(--pending-soft);border-color:var(--pending)"></i>未決</span>' +
+    '<span><i style="background:var(--ok-soft);border-color:var(--ok)"></i>承認</span>' +
+    '<span><i style="background:var(--reject-soft);border-color:var(--reject)"></i>拒否</span>' +
+    '<span><i style="background:var(--manual-soft);border-color:var(--manual)"></i>要手修正</span>' +
+    '<span><i style="background:var(--bg-sunk)"></i>拍数の過不足あり（提案データなし）</span>' +
+    '</div>';
+  return h;
+}
+
+/* ------------------------------------------------------------- フォーカス表示 */
+/* 案A/B でマークを選んだ状態から f で開く、案C 上段と同じ 3 面拡大のオーバーレイ。
+   「案A = どこが怪しいかを見渡す地図」「フォーカス表示 = 1 件を見比べる虫眼鏡」。 */
+var focusLastActive = null;
+function focusAllowed() {
+  return (state.tab === 'A' || state.tab === 'B') && !!state.sel &&
+    !!markById[state.sel] && markById[state.sel].phase === state.phase;
+}
+function openFocus() {
+  if (!focusAllowed()) return;
+  var el = document.getElementById('focus-overlay');
+  var wasHidden = el.hidden;
+  if (wasHidden) focusLastActive = document.activeElement;
+  state.focus = true;
+  el.hidden = false;
+  document.body.classList.add('focus-open');
+  paintFocus();
+  syncHash();
+  if (wasHidden) {
+    var card = document.getElementById('focus-card');
+    if (card && card.focus) card.focus();
+  }
+}
+function closeFocus() {
+  var el = document.getElementById('focus-overlay');
+  var wasOpen = !el.hidden;
+  el.hidden = true;
+  state.focus = false;
+  document.body.classList.remove('focus-open');
+  if (wasOpen) {
+    syncHash();
+    if (focusLastActive && focusLastActive.focus) {
+      try { focusLastActive.focus(); } catch (e) { /* 破棄済み要素など */ }
+    }
+  }
+  focusLastActive = null;
+}
+function paintFocus() {
+  var el = document.getElementById('focus-overlay');
+  if (el.hidden) return;
+  if (!focusAllowed()) { closeFocus(); return; }
+  var ph = phaseMarks();
+  var mk = markById[state.sel];
+  document.getElementById('f-pos').textContent =
+    (ph.map(function (m) { return m.id; }).indexOf(mk.id) + 1) + ' / ' + ph.length;
+  document.getElementById('f-target').textContent = mk.scope === 'stack' ?
+    'm.' + mk.idx + ' 全パート' : 'm.' + mk.idx + ' · ' + mk.part_full;
+  var body = document.getElementById('focus-body');
+  body.innerHTML = bigDetailHtml(mk, 'f-hint');
+  fillMiniPaired(body, mk);
+}
+
+/* ------------------------------------------------------------------ 共通 */
+function counters() {
+  var c = { pending: 0, approved: 0, rejected: 0, manual: 0 };
+  phaseMarks().forEach(function (m) { c[stateOf(m.id)]++; });
+  document.getElementById('counters').innerHTML =
+    '<span class="cnt pending">未決 <b>' + c.pending + '</b></span>' +
+    '<span class="cnt ok">承認 <b>' + c.approved + '</b></span>' +
+    '<span class="cnt rej">拒否 <b>' + c.rejected + '</b></span>' +
+    '<span class="cnt man">要手修正 <b>' + c.manual + '</b></span>';
+}
+
+var renderTimes = [];
+function showPerf() {
+  var el = document.getElementById('perf');
+  if (lastRenderMs > 0) renderTimes.push(lastRenderMs);
+  var sorted = renderTimes.slice().sort(function (a, b) { return a - b; });
+  var bits = ['段の再描画 ' + Math.round(lastRenderMs) + ' ms'];
+  if (sorted.length > 1) {
+    bits[0] += '（最短 ' + Math.round(sorted[0]) + ' / n=' + sorted.length + '）';
+  }
+  if (staffPxSeen.A) bits.push('案A 五線 ' + staffPxSeen.A + ' px');
+  if (staffPxSeen.B) bits.push('案B 五線 ' + staffPxSeen.B + ' px');
+  el.textContent = bits.join(' · ');
+  el.hidden = false;
+  var a = document.getElementById('cmp-staff-a'), b = document.getElementById('cmp-staff-b');
+  if (a && staffPxSeen.A) a.textContent = staffPxSeen.A;
+  if (b && staffPxSeen.B) b.textContent = staffPxSeen.B;
+}
+
+var toastTimer = null;
+function toast(msg) {
+  var t = document.getElementById('omr-toast');
+  if (!t) {
+    t = document.createElement('div'); t.id = 'omr-toast'; t.className = 'toast';
+    document.getElementById('omr').appendChild(t);
+  }
+  t.textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.hidden = true; }, 2200);
+}
+
+function affectedSystems(markId) {
+  var mk = markById[markId];
+  if (!mk) return [];
+  if (mk.id === 'S1') return [DATA.systemOf['7']];
+  return [DATA.systemOf[String(mk.idx)]];
+}
+
+function decide(id, st) {
+  var mk = markById[id];
+  if (!mk) return;
+  var before = stateOf(id);
+  state.decisions[id] = st === 'pending' ? undefined : st;
+  if (st === 'pending') delete state.decisions[id];
+  var needRender = (before === 'approved') !== (st === 'approved');
+  counters();
+  syncHash();
+  var sysns = affectedSystems(id);
+  if (needRender) {
+    sysns.forEach(function (n) {
+      if (state.tab === 'A') renderA(n);
+      else if (state.tab === 'B') renderB(n);
+    });
+  }
+  paint();
+}
+
+function selectMark(id) {
+  state.sel = id;
+  syncHash();
+  paint();
+}
+
+function step(dir) {
+  var ph = phaseMarks();
+  if (!ph.length) return;
+  var i = ph.map(function (m) { return m.id; }).indexOf(state.sel);
+  i = i < 0 ? (dir > 0 ? 0 : ph.length - 1) : (i + dir + ph.length) % ph.length;
+  selectMark(ph[i].id);
+}
+
+function paint() {
+  counters();
+  if (state.tab === 'A') paintA();
+  else if (state.tab === 'B') paintB();
+  else paintC();
+  paintFocus();
+}
+
+function setTab(t) {
+  if (t !== state.tab) closeFocus();
+  state.tab = t;
+  ['A', 'B', 'C'].forEach(function (k) {
+    document.getElementById('tab-' + k).setAttribute('aria-selected', String(k === t));
+    document.getElementById('pane-' + k).hidden = (k !== t);
+  });
+  if (t === 'A') { buildA(); if (!osmdA[1]) renderA(); }
+  if (t === 'B') { buildB(); if (!osmdB[1]) renderB(); }
+  if (t === 'C') { buildC(); }
+  syncHash();
+  paint();
+}
+
+function setPhase(p) {
+  if (p !== state.phase) closeFocus();
+  state.phase = p;
+  document.getElementById('ph-1').setAttribute('aria-pressed', String(p === 1));
+  document.getElementById('ph-2').setAttribute('aria-pressed', String(p === 2));
+  var ph = phaseMarks();
+  if (!state.sel || !markById[state.sel] || markById[state.sel].phase !== p) {
+    state.sel = ph.length ? ph[0].id : null;
+  }
+  if (state.tab === 'A') renderA();
+  if (state.tab === 'B') renderB();
+  syncHash();
+  paint();
+}
+
+/* ------------------------------------------------------------------ 吹き出し */
+var pop = null;
+function showPop(mk, x, y) {
+  if (!pop) {
+    pop = document.createElement('div'); pop.className = 'pop';
+    document.getElementById('omr').appendChild(pop);
+  }
+  var confLabel = { high: '高', medium: '中', low: '低' }[mk.confidence];
+  pop.innerHTML = '<h5><span class="d-id">' + mk.id + '</span>' + esc(mk.title) +
+    '</h5><div class="mini' + (mk.scope === 'stack' ? ' tall' : '') +
+    '" data-pop="1"><p class="loading">…</p></div>' +
+    '<p class="pop-reason">' + esc(mk.fix) + '（確信度 ' + confLabel + '）</p>';
+  pop.hidden = false;
+  var box = pop.querySelector('[data-pop]');
+  miniSvg(mk, 'prop', function (html) { if (box) box.innerHTML = html; });
+  var w = pop.offsetWidth || 400, h = pop.offsetHeight || 160;
+  var left = Math.min(Math.max(8, x + 14), window.innerWidth - w - 8);
+  var top = y + 18 + h > window.innerHeight ? Math.max(8, y - h - 14) : y + 18;
+  pop.style.left = left + 'px'; pop.style.top = top + 'px';
+}
+function hidePop() { if (pop) pop.hidden = true; }
+
+/* ------------------------------------------------------------------ 配線 */
+document.getElementById('omr').addEventListener('click', function (e) {
+  var t = e.target;
+  if (t.closest && t.closest('#focus-scrim')) { closeFocus(); return; }
+  var tab = t.closest && t.closest('[data-tab]');
+  if (tab) { setTab(tab.getAttribute('data-tab')); return; }
+  var ph = t.closest && t.closest('[data-phase]');
+  if (ph) { setPhase(Number(ph.getAttribute('data-phase'))); return; }
+  var act = t.closest && t.closest('[data-act]');
+  if (act) {
+    var a = act.getAttribute('data-act');
+    if (a === 'reprompt') { toast('モックでは未接続（ヒント付き再提案）'); return; }
+    if (a === 'open-focus') { selectMark(act.getAttribute('data-id') || state.sel); openFocus(); return; }
+    if (a === 'close-focus') { closeFocus(); return; }
+    decide(act.getAttribute('data-id') || state.sel, a);
+    return;
+  }
+  var nav = t.closest && t.closest('[data-nav]');
+  if (nav) { step(nav.getAttribute('data-nav') === 'next' ? 1 : -1); return; }
+  var row = t.closest && t.closest('[data-id].mrow');
+  if (row) { selectMark(row.getAttribute('data-id')); return; }
+  var mm = t.closest && t.closest('.mm-cell[data-mark]');
+  if (mm) { selectMark(mm.getAttribute('data-mark')); return; }
+  var rect = t.getAttribute && t.getAttribute('data-mark');
+  if (rect) { selectMark(rect); return; }
+});
+
+/* マーク矩形のダブルクリックでもフォーカス表示を開く（案A/B のみ）。 */
+document.getElementById('omr').addEventListener('dblclick', function (e) {
+  var id = e.target.getAttribute && e.target.getAttribute('data-mark');
+  if (!id || !markById[id]) return;
+  if (state.tab !== 'A' && state.tab !== 'B') return;
+  selectMark(id);
+  openFocus();
+  e.preventDefault();
+});
+
+document.getElementById('omr').addEventListener('mouseover', function (e) {
+  var id = e.target.getAttribute && e.target.getAttribute('data-mark');
+  if (id && markById[id]) showPop(markById[id], e.clientX, e.clientY);
+});
+document.getElementById('omr').addEventListener('mouseout', function (e) {
+  if (e.target.getAttribute && e.target.getAttribute('data-mark')) hidePop();
+});
+
+document.addEventListener('keydown', function (e) {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  var tag = (e.target.tagName || '').toLowerCase();
+  if (tag === 'input' || tag === 'textarea') {
+    if (e.key === 'Escape') { e.target.blur(); if (state.focus) closeFocus(); }
+    return;
+  }
+  var k = e.key.toLowerCase();
+  if (k === 'j') { step(1); e.preventDefault(); }
+  else if (k === 'k') { step(-1); e.preventDefault(); }
+  else if (k === 'a' && state.sel) { decide(state.sel, 'approved'); e.preventDefault(); }
+  else if (k === 'r' && state.sel) { decide(state.sel, 'rejected'); e.preventDefault(); }
+  else if (k === 'm' && state.sel) { decide(state.sel, 'manual'); e.preventDefault(); }
+  else if (k === 'u' && state.sel) { decide(state.sel, 'pending'); e.preventDefault(); }
+  else if (k === 'f') {
+    if (state.focus) { closeFocus(); e.preventDefault(); }
+    else if (state.tab === 'A' || state.tab === 'B') { openFocus(); e.preventDefault(); }
+  }
+  else if (k === 'escape' && state.focus) { closeFocus(); e.preventDefault(); }
+  else if (k === 'h') {
+    var sel = (state.focus ? '#focus-overlay' : '#pane-' + state.tab) + ' .hint-input';
+    var inp = document.querySelector(sel);
+    if (inp) { inp.focus(); e.preventDefault(); }
+  }
+});
+
+/* ------------------------------------------------------------------ hash */
+var hashLock = false;
+function syncHash() {
+  hashLock = true;
+  var h = '#tab=' + state.tab + '&phase=' + state.phase + (state.sel ? '&sel=' + state.sel : '') +
+    (state.focus ? '&focus=1' : '');
+  if (location.hash !== h) history.replaceState(null, '', h);
+  setTimeout(function () { hashLock = false; }, 0);
+}
+function readHash() {
+  var h = location.hash.replace(/^#/, '');
+  if (!h) return;
+  h.split('&').forEach(function (kv) {
+    var p = kv.split('=');
+    if (p[0] === 'tab' && /^[ABC]$/.test(p[1])) state.tab = p[1];
+    if (p[0] === 'phase' && /^[12]$/.test(p[1])) state.phase = Number(p[1]);
+    if (p[0] === 'sel' && markById[p[1]]) state.sel = p[1];
+    if (p[0] === 'focus') state.focus = (p[1] === '1');
+    if (p[0] === 'decide') {
+      p[1].split(',').forEach(function (d) {
+        var q = d.split(':');
+        if (markById[q[0]]) state.decisions[q[0]] = q[1];
+      });
+    }
+  });
+}
+
+/* ------------------------------------------------------------------ 比較表 */
+var CMP = [
+  ['原本との見比べやすさ',
+   '◎ 段ごとに PDF の直下へ同じ段の XML が来るので、目の移動が縦 1 回で済む。ただし OSMD と印刷では音符の横位置が揃わないので、対応づけは「セルの枠」頼み。',
+   '△ 左右に離れるうえ倍率も違うので、視線の往復が長い。ページ全体のどこを見ているかは一番わかりやすい。',
+   '◎ 同じセルの拡大が 3 面で真横に並ぶため、1 件あたりの比較は最速。ただし前後の小節の文脈は下段の段ビューを見に行く必要がある。'],
+  ['1 件あたりの処理速度',
+   '○ 一覧から選ぶ手間があるが、j/k で回せば速い。承認のたびに段が直るのが見える。',
+   '△ 詳細パネルが狭く、イベント列の差分が 2 列に入らないので縦に伸びる。',
+   '◎ j/k で送るだけ。判断に要る材料が全部 1 画面に載る。'],
+  ['全体の見通し',
+   '○ 3 段ぶんのマーク密度が一望できる。',
+   '◎ ページ全体のどこに誤りが集まっているかが即わかる（p.1 は 52 セル中 21 セルに拍数の過不足）。',
+   '○ ミニマップで代替。行=パート・列=小節なので「Viola の後半が壊れている」が一目でわかる。'],
+  ['音符の大きさ',
+   '五線 = 実測 <b id="cmp-staff-a">27</b> px @1440px 幅（4 小節の段。この画面で描画すると実測値に置き換わる）。臨時記号は読めるが、16 分の連桁は潰れ気味。 → f の拡大表示で補う。',
+   '五線 = 実測 <b id="cmp-staff-b">17.7</b> px @1440px 幅。案 A より一段小さく、和音の音高判定は拡大パネル頼りになる。',
+   '拡大パネルのみ 1 小節を幅いっぱいに描くので最大。実務ではこれが要る。'],
+  ['実装コスト',
+   '中。段ごとに OSMD インスタンス 1 つ + SVG 内 rect。PDF 側の枠は % 座標だけなので安い。',
+   '中。案 A と部品は同じ。ページ画像への % 座標マッピングが 1 つ増えるだけ。',
+   '小。段ビューは 1 つ、あとは事前描画した 1 小節 SVG の差し替えで済む。'],
+  ['幅 400px での挙動',
+   '縦 1 列に崩れ、楽譜だけコンテナ内で横スクロール。実用的。',
+   'ページ画像が細くなりすぎてマーク位置が読めない。狭い画面には向かない。',
+   '3 面が縦に積まれる。1 件ずつなので破綻しない。狭い画面では案 C が最良。']
+];
+(function () {
+  var tb = document.getElementById('cmp-body');
+  tb.innerHTML = CMP.map(function (r) {
+    return '<tr><th>' + r[0] + '</th><td class="verdict">' + r[1] + '</td><td>' + r[2] +
+      '</td><td>' + r[3] + '</td></tr>';
+  }).join('');
+  document.getElementById('notes').innerHTML =
+    '<h3>このモックについて</h3><ul>' +
+    '<li>提案データを持つのは <b>p.1 system 2（m.5–8）</b> のみ。system 1 と 3 の淡い破線枠は、dump が拍数の過不足を検出したセル（実運用でのマーク密度の目安）で、クリックできません。</li>' +
+    '<li>元 XML は書き換えません。承認の記録だけが正で、承認された提案を元 XML に重ねて <b>その場で段を再描画</b>しています（右下に所要 ms）。</li>' +
+    '<li>② 音符フェーズの提案は <b>① 構造（S1）を適用済みの XML</b> を土台にしています。</li>' +
+    '<li>ヒント入力と［再提案］は見た目だけで、AI には繋がっていません。</li>' +
+    '<li>案 A でマークを選んで <kbd>f</kbd>（または詳細パネルの［拡大］）を押すと、案 C 上段と同じ 3 面の大きな表示が重なります。j/k・a/r はそのまま使え、Esc で戻ります。</li>' +
+    '<li>URL ハッシュで状態を指定できます（例 <code>#tab=C&amp;phase=2&amp;sel=N3</code>）。</li>' +
+    '</ul>';
+})();
+
+/* ------------------------------------------------------------------ 起動 */
+var benchN = (function () {
+  var m = /(?:^|[#&])bench=(\d+)/.exec(location.hash);   // syncHash で消える前に拾う
+  return m ? Math.min(12, Number(m[1]) || 5) : 0;
+})();
+readHash();
+document.getElementById('ph-1').setAttribute('aria-pressed', String(state.phase === 1));
+document.getElementById('ph-2').setAttribute('aria-pressed', String(state.phase === 2));
+if (!state.sel) {
+  var pm = phaseMarks();
+  state.sel = pm.length ? pm[0].id : null;
+}
+// #focus=1 は setTab() 内の closeFocus() より前に確定させ、OSMD の描画を待たず開く。
+var wantFocus = state.focus;
+state.focus = false;
+setTab(state.tab);
+if (wantFocus) openFocus();
+setTimeout(prerenderAll, 300);
+
+/* #bench=N : 段 (system 2) を N 回続けて描き直し、所要 ms を perf バッジに出す。
+   headless の仮想時間の影響を避けたいときは --virtual-time-budget を付けずに
+   --dump-dom で #perf を読む。 */
+(function () {
+  if (!benchN) return;
+  var n = benchN;
+  var sys = DATA.systems[1];
+  var host = null, osmd = null, i = 0, times = [];
+  function report() {
+    var el = document.getElementById('perf');
+    el.hidden = false;
+    el.textContent = 'bench sys2 (' + times.length + '/' + n + '): ' +
+      times.map(function (t) {
+        return Math.round(t[0]) + '+' + Math.round(t[1]);
+      }).join(' , ') + ' ms (load+render)';
+  }
+  function once() {
+    if (i++ >= n) { report(); return; }
+    var t0 = performance.now();
+    var pr = osmd.load(systemXml(sys));
+    var tp = performance.now() - t0;
+    pr.then(function () {
+      var t1 = performance.now();
+      osmd.render();
+      decorate(osmd, host, sys, {});
+      times.push([tp, performance.now() - t1]);
+      report();
+      setTimeout(once, 0);
+    });
+  }
+  setTimeout(function () {
+    buildA();
+    host = hostA[sys.n];
+    osmd = osmdA[sys.n] || (osmdA[sys.n] = newOsmd(host));
+    once();
+  }, 50);
+})();
+})();
+</script>

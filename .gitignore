@@ -15,3 +15,24 @@ output-600dpi-mvt1/
 output-600dpi-patched/
 
 patches
+
+# AI review tool (docs/specs/review-tool.md): crops/ is cropped straight out of the
+# original page images (BINARY.png inside the .omr), so it's regenerable and large --
+# keep it out of the repo. manifest.json/cells.json/phase*/marks.json are small and
+# meant to be committed.
+review/**/crops/
+# Some review runs (e.g. review/korngold_quartet/p1-eval) point crops/ at another
+# run's crops/ via a symlink instead of a real directory -- the trailing-slash pattern
+# above only matches actual directories, not symlinks, so it needs its own line.
+review/**/crops
+
+# Python bytecode cache (bin/review/, tests/review/).
+__pycache__/
+*.pyc
+
+# Review UI (reviewer/): dependencies and the production build are regenerable.
+reviewer/node_modules
+reviewer/dist
+# Screenshots from the headless-browser check: large, regenerable, and derived from
+# the original page images (same reason as review/**/crops).
+reviewer/docs/screenshots/

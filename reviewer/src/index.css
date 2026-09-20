@@ -1,0 +1,973 @@
+@import "tailwindcss";
+
+/* ----------------------------------------------------------------- tokens
+   モック（reviewer/docs/mock-template.html）の状態色をそのまま使う。
+   楽譜面（PDF と OSMD）は常に紙色の明るい面。ダークモードは後回し。 */
+:root {
+  --paper: #fbfaf6;
+  --paper-edge: #e2ded2;
+  --bg: #f3f5f9;
+  --bg-sunk: #e9ecf3;
+  --surface: #ffffff;
+  --surface-2: #f7f9fc;
+  --ink: #171c24;
+  --ink-2: #48515f;
+  --ink-3: #6f7888;
+  --line: #d5dae3;
+  --line-soft: #e6e9f0;
+  --accent: #2b59c3;
+  --accent-ink: #1e4098;
+  --accent-soft: #e3eafa;
+  --pending: #a8710a;
+  --pending-soft: #faf0d6;
+  --ok: #17703f;
+  --ok-soft: #dcf0e4;
+  --reject: #5a6575;
+  --reject-soft: #e6e9ef;
+  --manual: #9d1874;
+  --manual-soft: #fae2f1;
+  --newnote: #c2410c;
+  --newnote-soft: #e6dee1;
+  --faint: #97a0b0;
+  --shadow: 0 1px 2px rgba(23, 28, 36, 0.06), 0 6px 18px rgba(23, 28, 36, 0.07);
+  --radius: 4px;
+  --ui: "IBM Plex Sans JP", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--ui);
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* grid/flex の子は既定で min-width:auto = 中身の最小幅。狭い画面でページ全体を
+   押し広げるのはたいていこれなので潰しておく。 */
+.card,
+.card-body,
+.d-body > *,
+.layout > *,
+.c-top > *,
+.evgrid > *,
+.head-grid > *,
+.srow,
+.media,
+.focus-card,
+.focus-bar > * {
+  min-width: 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.wrap {
+  max-width: 1560px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+/* ------------------------------------------------------------------ header */
+.app-head {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.head-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  align-items: flex-end;
+  padding: 10px 16px 8px;
+  max-width: 1560px;
+  margin: 0 auto;
+}
+.brand {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.brand h1 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.brand h1 .dim {
+  color: var(--ink-3);
+  font-weight: 400;
+  font-size: 13px;
+}
+.head-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+}
+
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.seg button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 12.5px;
+  padding: 6px 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  border-right: 1px solid var(--line-soft);
+}
+.seg button:last-child {
+  border-right: 0;
+}
+.seg button[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 500;
+}
+.seg button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+select,
+input[type="text"],
+input[type="number"] {
+  font: inherit;
+  font-size: 12.5px;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.counters {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.cnt {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 11.5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+.cnt b {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 500;
+}
+.cnt.pending {
+  background: var(--pending-soft);
+  color: var(--pending);
+  border-color: color-mix(in srgb, var(--pending) 28%, transparent);
+}
+.cnt.approved {
+  background: var(--ok-soft);
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 28%, transparent);
+}
+.cnt.rejected {
+  background: var(--reject-soft);
+  color: var(--reject);
+  border-color: color-mix(in srgb, var(--reject) 32%, transparent);
+}
+.cnt.manual {
+  background: var(--manual-soft);
+  color: var(--manual);
+  border-color: color-mix(in srgb, var(--manual) 28%, transparent);
+}
+.warnbadge {
+  font-size: 11.5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--newnote) 45%, transparent);
+  background: color-mix(in srgb, var(--newnote) 10%, var(--surface));
+  color: var(--newnote);
+  cursor: pointer;
+}
+.jobbadge {
+  font-size: 11.5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--pending) 45%, transparent);
+  background: color-mix(in srgb, var(--pending) 10%, var(--surface));
+  color: var(--pending);
+  white-space: nowrap;
+}
+
+.keys {
+  border-top: 1px solid var(--line-soft);
+  background: var(--surface-2);
+}
+.keys-in {
+  max-width: 1560px;
+  margin: 0 auto;
+  padding: 4px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 14px;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+kbd {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 3px;
+  padding: 0 4px;
+  color: var(--ink-2);
+}
+
+/* ------------------------------------------------------------------ layout */
+.pane {
+  padding-top: 14px;
+  padding-bottom: 64px;
+}
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 1180px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .side {
+    position: static !important;
+    max-height: none !important;
+  }
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.card + .card {
+  margin-top: 12px;
+}
+.card-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.card-head h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.card-head .sub {
+  font-size: 11.5px;
+  color: var(--ink-3);
+  font-family: var(--mono);
+}
+.card-head .spacer {
+  flex: 1;
+}
+.card-body {
+  padding: 10px 12px 12px;
+}
+
+/* --------------------------------------------------------------- score row */
+.srow {
+  margin: 0 0 10px;
+}
+.srow:last-child {
+  margin-bottom: 0;
+}
+.srow-label {
+  font-size: 11px;
+  color: var(--ink-3);
+  letter-spacing: 0.06em;
+  margin: 0 0 4px;
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+.srow-label .tag {
+  font-family: var(--mono);
+  letter-spacing: 0;
+  color: var(--ink-2);
+  background: var(--bg-sunk);
+  padding: 0 5px;
+  border-radius: 3px;
+}
+.media {
+  background: var(--paper);
+  border: 1px solid var(--paper-edge);
+  border-radius: 3px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  position: relative;
+  /* 切り抜き画像の mix-blend-mode を外に漏らさない（漏らすとオーバーレイの上に出る） */
+  isolation: isolate;
+}
+.media-in {
+  position: relative;
+  min-width: 520px;
+}
+.media img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+/* 紙色になじませる合成。合成中の画像は独自のレイヤになり、フォーカス表示の
+   暗幕より前に出てしまうので、オーバーレイを開いている間は切る。 */
+body:not(.focus-open) .media img,
+body:not(.focus-open) .pane-pdf img {
+  mix-blend-mode: multiply;
+}
+.media .osmd-host svg {
+  display: block;
+  width: 100% !important;
+  height: auto !important;
+}
+.box {
+  position: absolute;
+  border: 1.5px solid var(--accent);
+  border-radius: 2px;
+  pointer-events: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.box.state-approved {
+  border-color: var(--ok);
+}
+.loading {
+  padding: 20px 12px;
+  text-align: center;
+  color: var(--ink-3);
+  font-size: 12px;
+  margin: 0;
+}
+.ms {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--ink-3);
+}
+
+/* ------------------------------------------------------------------ detail */
+.side {
+  position: sticky;
+  top: 92px;
+  max-height: calc(100vh - 104px);
+  overflow-y: auto;
+}
+.d-head {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--surface-2);
+}
+.d-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  align-items: baseline;
+}
+.d-title h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.d-id {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-3);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  padding: 0 4px;
+}
+.d-meta {
+  margin: 5px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.chip {
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.chip.cat {
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.chip.conf-high {
+  border-color: color-mix(in srgb, var(--ok) 40%, transparent);
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.chip.conf-medium {
+  border-color: color-mix(in srgb, var(--pending) 40%, transparent);
+  background: var(--pending-soft);
+  color: var(--pending);
+}
+.chip.conf-low {
+  border-color: color-mix(in srgb, var(--manual) 40%, transparent);
+  background: var(--manual-soft);
+  color: var(--manual);
+}
+.chip.st-pending {
+  background: var(--pending-soft);
+  color: var(--pending);
+  border-color: color-mix(in srgb, var(--pending) 35%, transparent);
+}
+.chip.st-approved {
+  background: var(--ok-soft);
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 35%, transparent);
+}
+.chip.st-rejected {
+  background: var(--reject-soft);
+  color: var(--reject);
+  border-color: color-mix(in srgb, var(--reject) 40%, transparent);
+}
+.chip.st-manual {
+  background: var(--manual-soft);
+  color: var(--manual);
+  border-color: color-mix(in srgb, var(--manual) 35%, transparent);
+}
+.d-body {
+  padding: 10px 12px 12px;
+  display: grid;
+  gap: 10px;
+}
+.d-body h4,
+.c-pane h4 {
+  margin: 0 0 3px;
+  font-size: 10.5px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  font-weight: 600;
+}
+.pane-pdf {
+  background: var(--paper);
+  border: 1px solid var(--paper-edge);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.pane-pdf img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.mini {
+  background: var(--paper);
+  border: 1px solid var(--paper-edge);
+  border-radius: 3px;
+  overflow-x: auto;
+  min-height: 44px;
+}
+.mini svg {
+  display: block;
+  width: 100% !important;
+  height: auto !important;
+}
+.mini.tall {
+  min-height: 120px;
+}
+/* 現状/提案後の 2 面だけ、幅 100%!important を px 指定で上書きして縮尺を揃える */
+.mini.mini-scaled svg {
+  width: var(--mw, 100%) !important;
+}
+.reason {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--ink-2);
+  line-height: 1.7;
+}
+.reason.big {
+  font-size: 14px;
+  color: var(--ink);
+  background: var(--surface-2);
+  border-left: 3px solid var(--ink-3);
+  padding: 9px 11px;
+  border-radius: 0 3px 3px 0;
+}
+.lowconf {
+  margin: 0;
+  font-size: 12px;
+  padding: 7px 9px;
+  border-radius: 3px;
+  background: var(--manual-soft);
+  color: var(--manual);
+  border-left: 3px solid var(--manual);
+}
+.aisays {
+  margin: 0;
+  font-size: 12px;
+  padding: 7px 9px;
+  border-radius: 3px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  border-left: 3px solid var(--accent);
+}
+.evgrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.side .evgrid {
+  grid-template-columns: 1fr;
+}
+.ev {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  line-height: 1.55;
+  white-space: pre;
+  overflow-x: auto;
+  background: var(--bg-sunk);
+  border: 1px solid var(--line-soft);
+  border-radius: 3px;
+  padding: 7px 8px;
+  color: var(--ink-2);
+}
+.ev.prop {
+  /* color-mix() は明示的にサポート判定が必要な機能で、Tailwind/Lightning CSS が
+     未対応ブラウザ向けに `@supports` 分割 + 素の色（100%）というフォールバックを
+     自動生成する。手動確認で使う headless Chromium（Playwright 版、110 系）は
+     color-mix() 未対応のため、フォールバックの素の --newnote（ベタ塗り）がそのまま
+     出て、.chg（変更行の文字色 = 同じ --newnote）と重なって読めなくなっていた。
+     固定値の -soft トークン / rgba() に置き換えて、どのブラウザでも同じ薄い地色になる
+     ようにする（M2 時点の見え方に相当。#e6dee1 は M2 のスクリーンショットの実測値）。 */
+  background: var(--newnote-soft);
+  border-color: rgba(194, 65, 12, 0.3);
+  color: var(--ink);
+}
+.ev .chg {
+  color: var(--newnote);
+  font-weight: 500;
+}
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.btn {
+  appearance: none;
+  font: inherit;
+  font-size: 12.5px;
+  padding: 6px 11px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-2);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.btn:hover:not(:disabled) {
+  background: var(--bg-sunk);
+  color: var(--ink);
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.btn.approve[aria-pressed="true"] {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: #fff;
+}
+.btn.reject[aria-pressed="true"] {
+  background: var(--reject);
+  border-color: var(--reject);
+  color: #fff;
+}
+.btn.manual[aria-pressed="true"] {
+  background: var(--manual);
+  border-color: var(--manual);
+  color: #fff;
+}
+.btn.ghost {
+  font-size: 11.5px;
+  padding: 4px 8px;
+}
+.hintrow {
+  display: flex;
+  gap: 6px;
+}
+.hintrow input {
+  flex: 1;
+  min-width: 0;
+}
+.repropose-progress {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--pending);
+}
+.repropose-progress .stage {
+  font-family: var(--mono);
+  color: var(--ink-3);
+}
+.hintinfo {
+  margin: 0;
+  font-size: 12px;
+  padding: 7px 9px;
+  border-radius: 3px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  border-left: 3px solid var(--accent);
+  display: grid;
+  gap: 4px;
+}
+.hintinfo .btn.ghost {
+  margin-left: 2px;
+}
+.supersede {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-3);
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  z-index: 90;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 12.5px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  box-shadow: var(--shadow);
+  max-width: 80vw;
+}
+.perf {
+  position: fixed;
+  right: 10px;
+  bottom: 10px;
+  z-index: 70;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--ink-3);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  border: 1px solid var(--line-soft);
+  border-radius: 3px;
+  padding: 3px 7px;
+  pointer-events: none;
+}
+.empty {
+  padding: 24px 14px;
+  text-align: center;
+  color: var(--ink-3);
+  font-size: 12.5px;
+  margin: 0;
+}
+
+/* -------------------------------------------------------------- filters */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+.filters label {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+
+/* ------------------------------------------------------------------ list */
+.mlist {
+  display: grid;
+  gap: 3px;
+}
+.mrow {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 8px;
+  align-items: center;
+  text-align: left;
+  font: inherit;
+  font-size: 12px;
+  padding: 5px 8px;
+  border-radius: 3px;
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  color: var(--ink-2);
+  width: 100%;
+}
+.mrow:hover {
+  background: var(--bg-sunk);
+}
+.mrow[aria-current="true"] {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  color: var(--ink);
+}
+.mrow .mid {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--ink-3);
+}
+.mrow .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pending);
+  flex: none;
+}
+.mrow[data-state="approved"] .dot {
+  background: var(--ok);
+}
+.mrow[data-state="rejected"] .dot {
+  background: var(--reject);
+}
+.mrow[data-state="manual"] .dot {
+  background: var(--manual);
+}
+.mrow.superseded {
+  opacity: 0.55;
+}
+.mrow .jump {
+  font-size: 10.5px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--accent-ink);
+  white-space: nowrap;
+}
+.mrow .jump:hover {
+  background: var(--accent-soft);
+}
+
+/* ---------------------------------------------------------------- popover */
+.pop {
+  position: fixed;
+  z-index: 80;
+  max-width: min(430px, 92vw);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 8px 10px;
+  font-size: 12px;
+  pointer-events: none;
+}
+.pop h5 {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+}
+.pop .pop-reason {
+  margin: 6px 0 0;
+  color: var(--ink-2);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+/* ------------------------------------------------------------ focus overlay */
+.c-top {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 900px) {
+  .c-top {
+    grid-template-columns: 1fr;
+  }
+}
+.focus-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 5vh 16px;
+  overflow-y: auto;
+}
+.focus-scrim {
+  position: fixed;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  cursor: default;
+  background: rgba(23, 28, 36, 0.55);
+}
+.focus-card {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 1400px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+}
+.focus-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--surface);
+}
+.focus-bar .sub {
+  font-size: 12px;
+  color: var(--ink-3);
+  font-family: var(--mono);
+}
+.focus-body {
+  padding: 12px 14px 16px;
+  display: grid;
+  gap: 12px;
+}
+.c-nav {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.c-pos {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+body.focus-open {
+  overflow: hidden;
+}
+
+/* ------------------------------------------------------------ export modal */
+.modal-card {
+  max-width: 900px;
+}
+.modal-body {
+  padding: 12px 14px 16px;
+  display: grid;
+  gap: 16px;
+}
+.modal-body h4 {
+  margin: 0 0 6px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  font-weight: 600;
+}
+.filepaths {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 3px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--ink-2);
+}
+.filepaths li {
+  display: flex;
+  gap: 8px;
+}
+.filepaths .flabel {
+  color: var(--ink-3);
+  min-width: 92px;
+  font-family: var(--ui);
+}
+.rtable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.rtable caption {
+  text-align: left;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  padding-bottom: 4px;
+}
+.rtable th,
+.rtable td {
+  border: 1px solid var(--line-soft);
+  padding: 4px 8px;
+  text-align: right;
+}
+.rtable th:first-child,
+.rtable td:first-child {
+  text-align: left;
+  color: var(--ink-2);
+}
+.rtable thead th {
+  background: var(--surface-2);
+  color: var(--ink-3);
+  font-weight: 500;
+}
+.rtable td.rate {
+  font-family: var(--mono);
+}
+.todo-pre {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-x: auto;
+  background: var(--bg-sunk);
+  border: 1px solid var(--line-soft);
+  border-radius: 3px;
+  padding: 8px 10px;
+  max-height: 46vh;
+  overflow-y: auto;
+  color: var(--ink-2);
+}
