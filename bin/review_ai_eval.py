@@ -1,29 +1,35 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""review_ai_eval.py -- AI 校正レビュー（フェーズ 2）の採点。
+"""review_ai_eval.py -- AI 校正レビュー（フェーズ 1/2）の採点。
 
 Python 3.8 / stdlib のみ。``review_ai.py run --tag NAME``（または ``resynth``）の結果
-（``<run>/phase2/ai-runs/<tag>/marks.json`` と ``meta.json``）を、正解ファイルと突き合わせて
-検出率・提案の一致率・カテゴリ/パート/certainty 別の内訳・呼び出しあたりの時間とコストを出す。
+（``<run>/phase{1,2}/ai-runs/<tag>/marks.json`` と ``meta.json``）を、正解ファイルと
+突き合わせて検出率・提案の一致率・カテゴリ/パート/certainty 別の内訳・呼び出しあたりの
+時間とコストを出す。
 
-正解ファイルの形式::
+正解ファイルの形式（フェーズ2、既定）::
 
     {"cells": {"P3:7": {"attributes": {...}, "voices": {...}, "certainty": "high"}}}
 
 （CellContent + certainty。``midAttributes`` は省略可）
 
+フェーズ1（``--phase 1``）では同じファイル形式のうち ``attributes``/``midAttributes``
+だけを見る（``voices`` は比較しない）。
+
 Usage::
 
     python3 bin/review_ai_eval.py --run review/korngold_quartet/p1-4 \\
-        --tag smoke --truth path/to/truth.json [--idx 0-12] [--out eval.json]
+        --tag smoke --truth path/to/truth.json [--phase 1|2] [--idx 0-12] [--out eval.json]
 
 **出力**: 巨大な詳細 JSON（セルごとの全フィールド）は stdout には出さず、
-``--out FILE``（既定 ``<run>/phase2/ai-runs/<tag>/eval.json``）に書く。
+``--out FILE``（既定 ``<run>/phase{1,2}/ai-runs/<tag>/eval.json``）に書く。
 stdout には Markdown の要約表と、セルごとの 1 行一覧
 （cell / 正誤 / マーク有無 / カテゴリ / 完全一致 / 部分一致）だけを出す。
 
-同値判定（提案が正解と一致するか）は ``review.evtext.diff_cell_content`` /
-``review.ai.synthesize_marks`` が使うのと同じ関数を使う。
+フェーズ2の同値判定（提案が正解と一致するか）は ``review.evtext.diff_cell_content`` /
+``review.ai.synthesize_marks`` が使うのと同じ関数を使う。フェーズ1は
+``review.ai_structure.synthesize_system_marks`` が使う ``attributes``/``midAttributes``
+の比較関数を使う。
 """
 
 import argparse
@@ -34,6 +40,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from review import ai as ai_mod                                        # noqa: E402
+from review import ai_structure as struct_mod                          # noqa: E402
 from review import evtext                                              # noqa: E402
 
 
@@ -94,6 +101,97 @@ def _is_tie_only_diff(diff):
             if ch["category"] != "tie":
                 return False
     return True
+
+
+# --------------------------------------------------------------------------- フェーズ1（構造）採点
+
+def _attrs_equal(a, b):
+    a, b = a or {}, b or {}
+    return ((a.get("time"), a.get("timeSymbol"), a.get("key"), a.get("clef"))
+            == (b.get("time"), b.get("timeSymbol"), b.get("key"), b.get("clef")))
+
+
+def _mid_equal(a, b):
+    """``midAttributes`` の一致判定。``index`` は位置のヒントであって内容ではないので
+    比較から外す（docs/specs/review-data-marks.md §2.2）。"""
+    def norm(mid):
+        return sorted(tuple(sorted((k, v) for k, v in (m or {}).items() if k != "index"))
+                      for m in (mid or []))
+    return norm(a) == norm(b)
+
+
+def _structure_field_agreement(a, b):
+    """``attributes`` の4項目 + ``midAttributes`` のうち一致した割合（0..1）。"""
+    a = a or {}
+    total = 0
+    matched = 0
+    for field in ("time", "timeSymbol", "key", "clef"):
+        total += 1
+        if a.get(field) == (b or {}).get(field):
+            matched += 1
+    total += 1
+    if _mid_equal(a.get("midAttributes"), (b or {}).get("midAttributes")):
+        matched += 1
+    return matched / float(total)
+
+
+def evaluate_structure(run_dir, tag, truth_cells, idx_filter=None):
+    """フェーズ1（構造）の採点行を作る。``truth_cells`` の各エントリの
+    ``attributes``/``midAttributes`` だけを見る（``voices`` は比較しない）。"""
+    ctx = struct_mod.StructureAiContext(run_dir, tag, model="n/a")
+    marks_doc = _read_json(os.path.join(ctx.tag_dir, "marks.json"), {"marks": []})
+    marks_by_cell = _marks_by_cell(marks_doc.get("marks") or [])
+
+    rows = []
+    for cell_key, entry in sorted(truth_cells.items()):
+        pid, _, idx_s = cell_key.partition(":")
+        try:
+            idx = int(idx_s)
+        except ValueError:
+            continue
+        if idx_filter is not None and idx not in idx_filter:
+            continue
+        if pid not in ctx.part_ids or idx >= ctx.sc.measure_count(pid):
+            continue
+        base_content = ctx.sc.cell_content(pid, idx)
+        truth_attrs = entry.get("attributes") or {}
+        truth_mid = entry.get("midAttributes") or []
+        is_wrong = not (_attrs_equal(base_content["attributes"], truth_attrs)
+                        and _mid_equal(base_content["midAttributes"], truth_mid))
+        cell_marks = marks_by_cell.get(cell_key) or []
+        has_mark = bool(cell_marks)
+        prop_marks = [m for m in cell_marks
+                     if ((m.get("proposal") or {}).get("measures") or {}).get(pid)]
+        has_proposal_mark = bool(prop_marks)
+        category = (prop_marks[0]["category"] if prop_marks
+                   else (cell_marks[0]["category"] if cell_marks else None))
+        exact = None
+        partial = None
+        if is_wrong:
+            if prop_marks:
+                proposed = prop_marks[0]["proposal"]["measures"][pid][0]
+                proposed_attrs = proposed.get("attributes") or {}
+                proposed_mid = proposed.get("midAttributes") or []
+            else:
+                proposed_attrs = base_content["attributes"]
+                proposed_mid = base_content["midAttributes"]
+            if prop_marks:
+                exact = (_attrs_equal(proposed_attrs, truth_attrs)
+                        and _mid_equal(proposed_mid, truth_mid))
+                # attributes の4項目 + midAttributes、計5項目の一致率（0..1）。
+                truth_merged = dict(truth_attrs)
+                truth_merged["midAttributes"] = truth_mid
+                proposed_merged = dict(proposed_attrs)
+                proposed_merged["midAttributes"] = proposed_mid
+                partial = _structure_field_agreement(truth_merged, proposed_merged)
+        rows.append({
+            "cell": cell_key, "part": pid, "idx": idx,
+            "certainty": entry.get("certainty") or "unknown",
+            "isWrong": is_wrong, "hasMark": has_mark,
+            "hasProposalMark": has_proposal_mark, "category": category,
+            "exactMatch": exact, "partialMatch": partial, "tieOnlyMismatch": False,
+        })
+    return rows, marks_doc
 
 
 def evaluate(run_dir, tag, truth_cells, idx_filter=None):
@@ -182,8 +280,9 @@ def breakdown_by(rows, key):
     return dict((k, summarize(v)) for k, v in sorted(groups.items()))
 
 
-def call_stats(run_dir, tag):
-    meta = _read_json(os.path.join(run_dir, "phase2", "ai-runs", tag, "meta.json"), {})
+def call_stats(run_dir, tag, phase=2):
+    sub = "phase%d" % int(phase)
+    meta = _read_json(os.path.join(run_dir, sub, "ai-runs", tag, "meta.json"), {})
     calls = meta.get("totalCalls") or 0
     return {
         "totalCalls": calls,
@@ -192,21 +291,24 @@ def call_stats(run_dir, tag):
         "avgDurationMsPerCall": (meta.get("totalDurationMs") / calls) if calls else None,
         "avgCostUsdPerCall": (meta.get("totalCostUsd") / calls) if calls else None,
         "config": meta.get("config"),
-        "idxs": meta.get("idxs"),
+        "idxs": meta.get("idxs") or meta.get("systems"),
         "runs": meta.get("runs"),
     }
 
 
-def build_report(run_dir, tag, truth_path, idx_filter=None):
+def build_report(run_dir, tag, truth_path, idx_filter=None, phase=2):
     truth_cells = load_truth(truth_path)
-    rows, _marks_doc = evaluate(run_dir, tag, truth_cells, idx_filter=idx_filter)
+    if int(phase) == 1:
+        rows, _marks_doc = evaluate_structure(run_dir, tag, truth_cells, idx_filter=idx_filter)
+    else:
+        rows, _marks_doc = evaluate(run_dir, tag, truth_cells, idx_filter=idx_filter)
     return {
-        "run": run_dir, "tag": tag, "truth": truth_path,
+        "run": run_dir, "tag": tag, "truth": truth_path, "phase": int(phase),
         "summary": summarize(rows),
         "byCategory": breakdown_by(rows, "category"),
         "byPart": breakdown_by(rows, "part"),
         "byCertainty": breakdown_by(rows, "certainty"),
-        "calls": call_stats(run_dir, tag),
+        "calls": call_stats(run_dir, tag, phase=phase),
         "rows": rows,
     }
 
@@ -286,9 +388,11 @@ def main(argv=None):
     parser.add_argument("--run", required=True)
     parser.add_argument("--tag", required=True)
     parser.add_argument("--truth", required=True)
+    parser.add_argument("--phase", type=int, default=2, choices=[1, 2],
+                        help="1=構造（attributes/midAttributesのみ比較）、2=音符（既定）")
     parser.add_argument("--idx", default=None, help="例: 0-12")
     parser.add_argument("--out", default=None,
-                        help="詳細 JSON の出力先（既定 <run>/phase2/ai-runs/<tag>/eval.json）。"
+                        help="詳細 JSON の出力先（既定 <run>/phase{1,2}/ai-runs/<tag>/eval.json）。"
                              "stdout には出さない")
     args = parser.parse_args(argv)
 
@@ -296,9 +400,10 @@ def main(argv=None):
     if args.idx:
         idx_filter = set(ai_mod.parse_idx_spec(args.idx))
 
-    report = build_report(args.run, args.tag, args.truth, idx_filter=idx_filter)
+    report = build_report(args.run, args.tag, args.truth, idx_filter=idx_filter, phase=args.phase)
 
-    out_path = args.out or os.path.join(args.run, "phase2", "ai-runs", args.tag, "eval.json")
+    out_path = args.out or os.path.join(args.run, "phase%d" % args.phase, "ai-runs",
+                                        args.tag, "eval.json")
     out_dir = os.path.dirname(out_path)
     if out_dir and not os.path.isdir(out_dir):
         os.makedirs(out_dir)

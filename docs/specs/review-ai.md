@@ -658,3 +658,199 @@ python3 bin/review_ai.py repropose --run <dir> --phase 2 --mark <id> \
   （実測 1 スタック 300〜365 秒。ミニ unit は画像枚数が少し減るので同等かやや速い
   程度と見ておく）。UI サーバはタイムアウトを長めに（既定 600 秒、環境変数
   `REVIEW_AI_TIMEOUT` または `--timeout` で調整）取ること。
+
+---
+
+## 11. フェーズ1（構造: 拍子・調号・音部記号・小節数）
+
+状態: 実装（2026-09-20）。上位仕様は [review-tool.md](review-tool.md) §6・§8「M1 の残課題」。
+実装は `bin/review/ai_structure.py`（**`bin/review/ai.py` の部品を import して使うだけで、
+`ai.py` 自体は変更しない**）・`bin/review/prompts/structure-verify-v1.md`。
+CLI は `bin/review_ai.py`（`run --phase 1` / `resynth --phase 1` / `promote --phase 1`）・
+`bin/review_ai_eval.py --phase 1`。テスト: `tests/review/test_ai_structure.py`
+（`claude` の実呼び出しはしない。フェーズ2と同じスタブ方式）。
+
+### 11.1 ユニット = 段（system）
+
+フェーズ2の「ユニット=スタック（1小節×全パート）」に対し、フェーズ1は
+**「ユニット=段（1システム×その段の全小節×全パート）」**。1 回の `claude -p` 呼び出しで
+段全体の拍子・調号・音部記号・小節数をまとめて照合する（小節ごとに呼ぶと段の左右の
+文脈——予告記号や小節数の数え上げ——が失われるため）。
+
+`build_system_unit(ctx, sheet_no, system_no)`（`ctx` は `StructureAiContext`）が集める:
+
+- `systemImage`: 段の切り抜き（`crops/ai/system-S-K.png`）。幅が 2400px を超えると
+  `phase1/ai-runs/<tag>/context/system-S-K.png` に Lanczos 縮小コピーを作る
+  （`review.ai.context_image_path` をそのまま再利用。フェーズ2の 1400px より大きい
+  閾値にしてあるのは、段全体を 1 枚で見せる必要があり、小節ごとの記号を読める解像度を
+  残したいため）。
+- `stackImages`: その段の各小節の `crops/ai/stack-XXXX.png`（フェーズ2と同じ切り抜きを
+  流用。パートごとの拡大画像は使わない——構造記号は音符ほど密でなく、スタック画像で
+  足りるとの判断）。
+- `parts[pid][idx]`: `Score.cell_content()` から取った `attributes`/`midAttributes`
+  と `Score.cell_hash()`（**常に現在の `ctx.sc`——`base_path_for(run_dir, 1)` が解決する
+  `manifest['source']['musicxml']`——から都度計算する**。フェーズ2の `ai.py` と同じ方針で、
+  `cells.json` の `content`/`hash` フィールドは読まない）。
+- `ruleMarks`: `phase1/marks.json` のうち `source:"rule"` で、この段の idx 範囲と
+  重なるもの（`checks.phase1_checks` の r1-r4）。プロンプトに参考情報として渡す。
+
+CAUTIONARY スタックは `.omr`→`cells.json` の対応付け段階で既に idx を持たない
+契約なので、`build_system_unit` 側での特別扱いは不要（フェーズ2の
+`build_stack_unit` と違い、PICKUP 判定も不要——段丸ごとが対象なので弱起の小節だけを
+skip する理由がない）。
+
+### 11.2 プロンプト（`structure-verify-v1`）
+
+`bin/review/prompts/structure-verify-v1.md`。フェーズ2の `notes-verify-v2` と同じ
+「verify」方式（現状の読み取りを見せて、画像と食い違う箇所だけ訂正させる）を構造情報に
+適用したもの。渡す情報:
+
+- 段全体の画像 + 小節ごとのスタック画像（§11.1）。
+- **現在の XML の読み取り表**（`_measure_table_block`）: 小節ごと・パートごとに
+  `attrs_line`（`review.ai.attrs_line` を再利用: `time=4/4[common] key=-3 clef=G2`
+  の形）と `midAttributes`（`onset=4:C3` の形、無ければ「なし」）。
+- **rule マークの要約**（`_rule_marks_block`）。
+- 確認事項として明記していること: 段の途中・段末の予告拍子記号は**次の小節から有効**
+  （予告の小節自体の `attributes.time` は変えない）、パートごとの音部記号の小節内・
+  小節末の変更（次の小節・次の段の頭への予告を含む）、段の小節線の本数が XML の
+  小節数と合うか。
+
+出力 JSON（フェーズ2と同じく `extract_json_object` で頑健に取り出し、スキーマ検証、
+不整合なら 1 回だけ再試行——`_run_structure_prompt_with_retry` は `ai.py` の
+`_run_prompt_with_retry` と同じ形だが、検証関数 `validate_structure_result` は
+フェーズ1のスキーマ用に新規実装）:
+
+```json
+{
+  "measureCount": {"match": true, "observedCount": 4, "confidence": 0.9, "reason": "…"},
+  "parts": {
+    "P1": {"measures": {
+      "7": {"verdict": "wrong", "confidence": 0.85, "reason": "…",
+            "attributes": {"time": "3/4", "timeSymbol": null, "key": -3, "clef": "G2"},
+            "midAttributes": []}
+    }},
+    "P2": {...}, "P3": {...}, "P4": {...}
+  }
+}
+```
+
+`verdict="ok"` は「現在の XML の読み取り（表に出したもの）が画像と一致する」の意味
+（`attributes`/`midAttributes` 省略可）。`verdict="wrong"` は**その小節で有効な状態を
+全部**（変わっていないフィールドも含め）書かせる——フェーズ2の CellContent の
+「提案は自分の有効状態を自前で持つ」設計（review-tool.md §4.3）と同じで、部分差分ではなく
+全体を書き直させることで、ツール側の合成ロジックを単純にしている
+（`review_truth_marks.py` の `_proposal_content` と同じ思想）。
+
+### 11.3 マーク合成（`synthesize_system_marks`）
+
+`ai.py` を模した設計だが、フェーズ1固有の3種類のマークに分かれる（`review-tool.md` §4.2）。
+
+**a) 小節数の不一致**（提案なし）: `measureCount.match=false` または
+`observedCount != xmlCount`（`xmlCount = idxTo-idxFrom+1`）なら、`observedCount` が
+多ければ `measure-split`（XML の小節が足りない=見落とした小節線がある）、
+少なければ `measure-merge`（`checks.py` r4 と同じ語彙）。scope は段の全パート×全 idx
+範囲。`phase1/marks.json` の `measure-split`/`measure-merge`/`measure-extra` 系 rule
+マーク（r4）と同じ idx 範囲で重なれば `source:"ai+rule"` にし、カテゴリが一致すれば
+確信度を上げ、食い違えば下げる（reason に両方の根拠を書く）。
+
+**b) 拍子（スタックマーク優先）**: ある idx で、その idx に存在する**全パート**が
+「`time`/`timeSymbol` だけ」同じ新しい値に食い違っていれば（`review_truth_marks.py`
+の `stackable` 判定と同じロジック）、1 件のスタックマーク（`scope.parts`=全パート）に
+まとめる。提案は**各パート自身の** CellContent の `attributes.time`/`timeSymbol` だけを
+差し替えたもの（**必ずそのパート自身の diff を使う**——実装当初、代表パートの
+attributes 全体を全パートに使い回してしまい、他パートの `key`/`clef` まで上書きする
+バグがあった。テストで検出・修正済み）。
+
+rule との統合は数値で交差確認する: `checks.py` r1/r2 が同じ idx に
+`category="time-signature"` の rule マークを出していれば、**AI が提案した新しい拍子の
+合計拍数（4分音符換算）が、その idx で実際に埋まっている拍数（`Score.fill_status` の
+`actual`）のどれかと一致するか**を見る（`_time_signature_rule_agreement`）。一致すれば
+「既存の音符がそのままぴったり新しい拍子に収まる」という強い裏付けなので
+`source:"ai+rule"`・確信度を上げる。一致しなければ `source:"ai+rule"` のまま
+（同じセルに両方が反応したことに変わりはないため）確信度を下げ、reason に両方の
+数値を書く（例: 「rule指摘(...)と数値が一致しない(要確認)」）。全パート同じ変更に
+ならない（一部パートだけ食い違う、または新しい値がパートごとに違う）場合はスタック化
+せず、c) と同じパート別セルマークになる。
+
+rule マーク（時刻不一致 r1/r2）があるのに AI が該当パート・idx を全部 `verdict="ok"`
+と判定した場合は、`disagreements` に積む（`{"ruleMarkId","part":"ALL","idx","aiReason"}`）。
+`promote` がその rule マークに `aiDisagrees: true`/`aiDisagreements` を付ける
+（rule マークは残す。フェーズ2と同じ約束）。
+
+**c) 音部記号・調号（パート別セルマーク）**: 上記スタック化から外れた diff は
+すべてパート別のセルマークになる。`category` は `_category_for`（`time-signature` >
+`key-signature` > `clef` の優先順）。`clef` フィールドまたは `midAttributes` が
+変わるとき（`needs_repitch`）は音高の付け替えが要る:
+
+```python
+from review.repitch import reclef_cell
+```
+
+が import できれば `reclef_cell(ctx.sc, part_id, idx, new_attributes, new_mid_attributes)`
+を呼び、返ってきた `content`（五線上の位置を保ったまま音名を再計算したもの）をそのまま
+提案にし、`evidence.repitch: true` を付ける。**import できない場合、または
+`reclef_cell` が例外を投げた場合**（1 セルの失敗で run 全体を止めないため、この関数
+呼び出しは try/except で囲ってある）は、「`attributes`/`midAttributes` だけ差し替え・
+`voices` は現状のまま」にフォールボックし、`evidence.repitch: false` を立て、reason に
+その旨の注記を追記する。`key` だけが変わるとき（`clef`/`midAttributes` は不変）は
+音高の意味（`step`+`alter`+`octave`）自体は変わらない（MusicXML の `<alter>` は
+記譜のための臨時記号ではなく実際の変化量そのものなので、調号だけの変更は
+CellContent の `pitches` に影響しない）ため `needs_repitch=false`、常に
+attributes-only の差し替えで正しい（`evidence.repitch` は付けない）。
+
+`checks.py` は clef/key を検知するルールを持たないため、これらのマークは常に
+`source:"ai"`（`ai+rule` にはならない）。
+
+**unreadable**: `verdict="unreadable"` の (part, idx) は `category:"other"`・
+`proposal:null` のマークになる（フェーズ2と同じ、見落としを可視化するため）。
+
+### 11.4 保存先・キャッシュ・resynth・promote
+
+```
+<run>/phase1/ai-runs/<tag>/
+  raw/system-S-K.json        プロンプト・生出力・解析結果・所要時間・usage/cost・attempts[]
+  context/system-S-K.png     縮小したコンテキスト画像（キャッシュ）
+  marks.json                 {"version":1,"phase":"structure","marks":[...],"disagreements":[...]}
+  meta.json                  モデル・プロンプト版・対象 systems・合計時間/コスト/呼び出し回数
+```
+
+`raw/system-S-K.json` の `cellHashes` はその段の全 (part, idx) の `Score.cell_hash()`
+をキャッシュ署名に含む（1つでもフェーズ1確定などでベースが変われば再呼び出しになる）。
+`run`/`resynth`/`promote`/tag 設定の食い違い検出（`_ensure_tag_config_matches`）・
+id 採番（`MarkIdAllocator`、`p1-{idx:04d}-{part|ALL}-a{n}`）は §5・§5.1 の
+フェーズ2版と同じ設計（コードは重複させたが、意味論は共通）。`promote --phase 1` は
+`phase1/marks.json` に反映する（`phase2/marks.json` は一切触らない）。
+
+### 11.5 CLI
+
+```
+python3 bin/review_ai.py run --run <dir> --phase 1 \
+    [--idx 5-8,12 | --systems 1:2,1:3] --model sonnet --tag NAME \
+    [--dry-run] [--limit-calls N] [--timeout 600] [--jobs N] [--prompt-version v1]
+
+python3 bin/review_ai.py resynth --run <dir> --phase 1 --tag NAME
+
+python3 bin/review_ai.py promote --run <dir> --phase 1 --tag NAME
+
+python3 bin/review_ai_eval.py --run <dir> --tag NAME --truth truth.json --phase 1 \
+    [--idx 0-12] [--out eval.json]
+```
+
+`--idx` はフェーズ1では「その idx を含む段」に丸められる（`systems_for_idxs`）。
+`--systems`（`sheet:system` のカンマ区切り、範囲は `1:2-4` の形）が指定されればそちら
+優先。フェーズ2専用のオプション（`--mode`/`--guides`/`--no-tie-pairing`）はフェーズ1
+では無視される。`--prompt-version` は共通のオプションだが選べる値がフェーズごとに違う
+（フェーズ1は `v1` のみ）。フェーズ2の既存の挙動・CLI 出力は変えていない。
+
+### 11.6 採点（`review_ai_eval.py --phase 1`）
+
+正解ファイルは音符フェーズと同じ形式（`{"cells": {"P3:7": CellContent + certainty}}`）
+だが、**`attributes`/`midAttributes` だけを見る**（`voices` は比較しない）。
+`evaluate_structure` が `review.ai_structure` の `StructureAiContext`/`Score` を使って
+現状と正解を比べ、検出率・誤マーク率・完全一致率（提案の `attributes` と
+`midAttributes` が正解と完全一致。`midAttributes` の比較は `index` フィールドを
+無視する——review-data-marks.md §2.2 と同じ規約）・部分一致率（`attributes` の4項目
++ `midAttributes` の一致、計5項目のうち一致した割合）を出す。出力・カテゴリ/パート/
+certainty別内訳・stdout の Markdown 形式は音符フェーズの `evaluate`/`build_report` と
+共通の関数（`summarize`/`breakdown_by`/`render_summary_markdown`/`render_rows_markdown`）
+をそのまま使う。`tieOnlyMismatchCount` は常に0（構造フェーズにタイの概念はない）。

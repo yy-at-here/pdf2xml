@@ -41,6 +41,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from review import ai as ai_mod                                        # noqa: E402
+from review import ai_structure as struct_mod                          # noqa: E402
 from review import guides as guides_mod                                # noqa: E402
 
 
@@ -53,12 +54,15 @@ def _all_idxs(cells_doc):
 
 
 def cmd_run(args):
+    if args.phase == 1:
+        return _cmd_run_phase1(args)
     ctx = ai_mod.AiContext(
         args.run, args.tag, mode=args.mode, model=args.model,
         guides=args.guides, claude_bin=os.environ.get("REVIEW_CLAUDE_BIN"),
         timeout=args.timeout, limit_calls=args.limit_calls, jobs=args.jobs,
         max_thinking_tokens=args.max_thinking_tokens,
-        prompt_version=args.prompt_version, tie_pairing=not args.no_tie_pairing)
+        prompt_version=args.prompt_version or ai_mod.DEFAULT_PROMPT_VERSION,
+        tie_pairing=not args.no_tie_pairing)
     valid = _all_idxs(ctx.cells_doc)
     if args.idx:
         idx_list = ai_mod.parse_idx_spec(args.idx, valid=valid)
@@ -76,16 +80,52 @@ def cmd_run(args):
     return 0
 
 
+def _cmd_run_phase1(args):
+    prompt_version = args.prompt_version
+    if prompt_version not in struct_mod.VALID_PROMPT_VERSIONS:
+        prompt_version = struct_mod.DEFAULT_PROMPT_VERSION
+    ctx = struct_mod.StructureAiContext(
+        args.run, args.tag, model=args.model,
+        claude_bin=os.environ.get("REVIEW_CLAUDE_BIN"),
+        timeout=args.timeout, limit_calls=args.limit_calls, jobs=args.jobs,
+        max_thinking_tokens=args.max_thinking_tokens, prompt_version=prompt_version)
+    if args.systems:
+        systems_list = struct_mod.parse_systems_spec(args.systems)
+    elif args.idx:
+        valid = _all_idxs(ctx.cells_doc)
+        idx_list = ai_mod.parse_idx_spec(args.idx, valid=valid)
+        systems_list = struct_mod.systems_for_idxs(ctx.manifest, idx_list)
+    else:
+        systems_list = struct_mod.all_systems(ctx.manifest)
+    if not systems_list:
+        sys.stderr.write("対象の段がありません（--idx/--systems の指定か manifest を確認）\n")
+        return 1
+    try:
+        result = struct_mod.run(ctx, systems_list, dry_run=args.dry_run)
+    except struct_mod.CallLimitExceeded as exc:
+        sys.stderr.write("中断: %s\n" % exc)
+        return 3
+    _dump(result if args.dry_run else result["meta"])
+    return 0
+
+
 def cmd_resynth(args):
-    result = ai_mod.resynth(args.run, args.tag, tie_pairing=not args.no_tie_pairing)
+    if args.phase == 1:
+        result = struct_mod.resynth(args.run, args.tag)
+    else:
+        result = ai_mod.resynth(args.run, args.tag, tie_pairing=not args.no_tie_pairing)
     _dump(result["meta"])
     return 0
 
 
 def cmd_promote(args):
-    doc = ai_mod.promote(args.run, args.tag)
-    _dump({"markCount": len(doc.get("marks") or []), "path":
-          os.path.join(args.run, "phase2", "marks.json")})
+    if args.phase == 1:
+        doc = struct_mod.promote(args.run, args.tag)
+        path = os.path.join(args.run, "phase1", "marks.json")
+    else:
+        doc = ai_mod.promote(args.run, args.tag)
+        path = os.path.join(args.run, "phase2", "marks.json")
+    _dump({"markCount": len(doc.get("marks") or []), "path": path})
     return 0
 
 
@@ -117,15 +157,19 @@ def build_parser():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="command", required=True)
 
-    pr = sub.add_parser("run", help="claude -p でスタックごとに照合する")
+    pr = sub.add_parser("run", help="claude -p でスタック（フェーズ2）/段（フェーズ1）ごとに照合する")
     pr.add_argument("--run", required=True)
-    pr.add_argument("--phase", type=int, default=2, choices=[2])
+    pr.add_argument("--phase", type=int, default=2, choices=[1, 2])
     pr.add_argument("--xml", default=None, help="未対応（phase2/base.musicxml か"
                                                  " manifest の musicxml を自動使用）")
-    pr.add_argument("--idx", default=None, help="例: 5-8,12（省略時は全 idx）")
-    pr.add_argument("--mode", default="verify", choices=list(ai_mod.VALID_MODES))
+    pr.add_argument("--idx", default=None,
+                    help="例: 5-8,12（省略時は全 idx。フェーズ1ではこの idx を含む段を対象にする）")
+    pr.add_argument("--systems", default=None,
+                    help="フェーズ1専用。例: 1:2,1:3（sheet:system。--idx より優先）")
+    pr.add_argument("--mode", default="verify", choices=list(ai_mod.VALID_MODES),
+                    help="フェーズ2専用")
     pr.add_argument("--model", default=ai_mod.DEFAULT_MODEL)
-    pr.add_argument("--guides", action="store_true")
+    pr.add_argument("--guides", action="store_true", help="フェーズ2専用")
     pr.add_argument("--jobs", type=int, default=1)
     pr.add_argument("--tag", required=True)
     pr.add_argument("--dry-run", action="store_true")
@@ -134,24 +178,28 @@ def build_parser():
     pr.add_argument("--max-thinking-tokens", type=int, default=None,
                     help="子プロセスの環境変数 MAX_THINKING_TOKENS に渡す"
                          "（0 で思考無効化、正の値でその予算に制限。既定は claude 任せ）")
-    pr.add_argument("--prompt-version", default=ai_mod.DEFAULT_PROMPT_VERSION,
-                    choices=list(ai_mod.VALID_PROMPT_VERSIONS),
-                    help="プロンプトの版（既定 %s。v2 は小節線をまたぐタイの判定材料"
-                         "を追加）" % ai_mod.DEFAULT_PROMPT_VERSION)
+    pr.add_argument("--prompt-version", default=None,
+                    choices=sorted(set(ai_mod.VALID_PROMPT_VERSIONS)
+                                  | set(struct_mod.VALID_PROMPT_VERSIONS)),
+                    help="プロンプトの版（省略時はフェーズごとの既定: フェーズ2=%s、"
+                         "フェーズ1=%s）" % (ai_mod.DEFAULT_PROMPT_VERSION,
+                                          struct_mod.DEFAULT_PROMPT_VERSION))
     pr.add_argument("--no-tie-pairing", action="store_true",
-                    help="小節線をまたぐタイの自動対応付け（§4.1）を無効化する")
+                    help="小節線をまたぐタイの自動対応付け（§4.1、フェーズ2専用）を無効化する")
     pr.set_defaults(func=cmd_run)
 
     prs = sub.add_parser(
         "resynth", help="呼び出しなしで、tag の raw/ 全体から marks.json/meta.json を作り直す")
     prs.add_argument("--run", required=True)
+    prs.add_argument("--phase", type=int, default=2, choices=[1, 2])
     prs.add_argument("--tag", required=True)
     prs.add_argument("--no-tie-pairing", action="store_true",
-                     help="小節線をまたぐタイの自動対応付け（§4.1）を無効化する")
+                     help="小節線をまたぐタイの自動対応付け（§4.1、フェーズ2専用）を無効化する")
     prs.set_defaults(func=cmd_resynth)
 
-    pp = sub.add_parser("promote", help="ai-runs/<tag>/marks.json を phase2/marks.json に反映")
+    pp = sub.add_parser("promote", help="ai-runs/<tag>/marks.json を phase{1,2}/marks.json に反映")
     pp.add_argument("--run", required=True)
+    pp.add_argument("--phase", type=int, default=2, choices=[1, 2])
     pp.add_argument("--tag", required=True)
     pp.set_defaults(func=cmd_promote)
 

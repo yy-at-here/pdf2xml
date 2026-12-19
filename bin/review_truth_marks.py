@@ -12,6 +12,11 @@ Python 3.8 / stdlib のみ。
 もの（voices は現状のまま）** のフェーズ1マークを作る。voices の違いはフェーズ2の
 対象なのでここでは見ない。
 
+``--repitch`` を付けると、音部記号・調号が変わるセルの提案を
+:func:`review.repitch.reclef_cell` の結果にする（各音符の**五線上の位置を保ったまま**
+音名を計算し直す）。``source`` は ``"truth"`` のまま、``reason`` に一文が足され、
+``evidence.repitch`` が ``true`` になる。既定はオフで、付けなければ挙動は変わらない。
+
 同じ idx で全パートが「拍子（time/timeSymbol）だけ」同じ値に変わる場合は、
 1件のスタックマーク（scope.parts = 全パート）にまとめる。それ以外はパートごとの
 マークになる（1パートで clef と key など複数フィールドが変わっていれば、
@@ -23,7 +28,7 @@ Usage::
         --xml output-run3-p1-4/korngold_quartet.musicxml \\
         --truth review/korngold_quartet/p1-4/truth/page-1.json \\
         --out review/korngold_quartet/p1-eval/phase1/marks.json \\
-        [--idx 0-12]
+        [--idx 0-12] [--repitch]
 
 marks.json は ``{"version":1,"phase":"structure","marks":[...]}``（review/checks.py /
 review/apply.py と同じ包み）。各マークの ``source`` は ``"truth"``、``category`` は
@@ -40,9 +45,12 @@ _BIN_DIR = os.path.dirname(os.path.abspath(__file__))
 if _BIN_DIR not in sys.path:
     sys.path.insert(0, _BIN_DIR)
 
+from review.repitch import reclef_cell  # noqa: E402
 from review.score import Score  # noqa: E402
 
 CATEGORY_FOR_FIELD = {"time": "time-signature", "key": "key-signature", "clef": "clef"}
+#: ``--repitch`` で提案を付け替えたときに reason に足す一文
+REPITCH_NOTE = "音高を五線位置を保って付け替え"
 #: 複数フィールドが同時に変わったときにカテゴリを1つに決めるための優先順位
 #: （review-tool.md §4.2 の語彙順: time-signature | key-signature | clef | ...）。
 CATEGORY_PRIORITY = ["time-signature", "key-signature", "clef"]
@@ -138,6 +146,23 @@ def _proposal_content(current_content, truth_attrs, truth_mid):
     return content
 
 
+def _build_proposal(score, part_id, idx, diff, repitch):
+    """提案 CellContent を作る。``(content, repitched, warnings)``。
+
+    ``repitch`` が真で、そのセルに音部記号・調号（小節途中のものを含む）の差が
+    あれば :func:`review.repitch.reclef_cell` を通す。実際に音高が変わったときだけ
+    ``repitched`` が真になる（拍子だけの差や、小節末の音部記号のように鳴る音に
+    影響しない差では、提案は ``--repitch`` なしと同じものになる）。
+    """
+    wants = "clef" in diff["fields"] or "key" in diff["fields"] or diff["midChanged"]
+    if repitch and wants:
+        out = reclef_cell(score, part_id, idx, diff["truthAttrs"], diff["truthMid"])
+        changed_voices = out["content"]["voices"] != diff["current"]["voices"]
+        return out["content"], changed_voices, list(out["warnings"])
+    return _proposal_content(diff["current"], diff["truthAttrs"], diff["truthMid"]), \
+        False, []
+
+
 class _IdAllocator(object):
     def __init__(self):
         self._n = {}
@@ -149,8 +174,12 @@ class _IdAllocator(object):
         return "p1-%04d-%s-t%d" % (idx, token, n)
 
 
-def build_truth_marks(score, truth_doc, idx_filter=None):
-    """正解データと ``score`` の差から、フェーズ1マークのリストを作る（idx, id 順）。"""
+def build_truth_marks(score, truth_doc, idx_filter=None, repitch=False):
+    """正解データと ``score`` の差から、フェーズ1マークのリストを作る（idx, id 順）。
+
+    ``repitch=True`` なら、音部記号・調号が変わるセルの提案を
+    :func:`review.repitch.reclef_cell`（五線位置を保った音高の付け替え）の結果にする。
+    """
     cells = truth_doc.get("cells") or {}
     lo, hi = truth_doc.get("idxRange") or [0, -1]
     if idx_filter is not None:
@@ -222,11 +251,17 @@ def build_truth_marks(score, truth_doc, idx_filter=None):
 
         for pid in [p for p in score.part_ids if p in diffs]:
             d = diffs[pid]
-            content = _proposal_content(d["current"], d["truthAttrs"], d["truthMid"])
+            content, repitched, warns = _build_proposal(score, pid, idx, d, repitch)
             category = _category(d["fields"], d["midChanged"])
             reason = _describe_change(
                 d["current"]["attributes"], d["current"]["midAttributes"],
                 d["truthAttrs"], d["truthMid"], d["fields"], d["midChanged"])
+            evidence = {}
+            if repitched:
+                reason = "%s; %s" % (reason, REPITCH_NOTE)
+                evidence["repitch"] = True
+                if warns:
+                    evidence["repitchWarnings"] = warns
             marks.append({
                 "id": ids.next(idx, pid),
                 "phase": "structure",
@@ -236,7 +271,7 @@ def build_truth_marks(score, truth_doc, idx_filter=None):
                 "category": category,
                 "confidence": 1.0,
                 "reason": reason,
-                "evidence": {},
+                "evidence": evidence,
                 "proposal": {"measures": {pid: [content]}},
                 "supersedes": None,
             })
@@ -253,6 +288,9 @@ def main(argv=None):
     ap.add_argument("--out", required=True, help="出力先 marks.json")
     ap.add_argument("--idx", default=None,
                     help="対象 idx（例 0-12）。省略時は truth の idxRange 全体")
+    ap.add_argument("--repitch", action="store_true",
+                    help="音部記号・調号が変わるセルの提案で、五線位置を保ったまま"
+                         "音高を付け替える（既定オフ）")
     args = ap.parse_args(argv)
 
     with open(args.truth, "r", encoding="utf-8") as f:
@@ -260,7 +298,8 @@ def main(argv=None):
     score = Score.load(args.xml)
 
     idx_filter = parse_idx_spec(args.idx) if args.idx else None
-    marks = build_truth_marks(score, truth_doc, idx_filter=idx_filter)
+    marks = build_truth_marks(score, truth_doc, idx_filter=idx_filter,
+                              repitch=args.repitch)
 
     doc = {"version": 1, "phase": "structure", "marks": marks}
     out_dir = os.path.dirname(os.path.abspath(args.out))
@@ -275,7 +314,10 @@ def main(argv=None):
     by_cat = {}
     for m in marks:
         by_cat[m["category"]] = by_cat.get(m["category"], 0) + 1
+    repitched = sum(1 for m in marks if (m.get("evidence") or {}).get("repitch"))
     sys.stderr.write("wrote %d mark(s) %s to %s\n" % (len(marks), by_cat, args.out))
+    if args.repitch:
+        sys.stderr.write("repitched %d mark(s)\n" % repitched)
     return 0
 
 

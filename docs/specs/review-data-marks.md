@@ -7,8 +7,10 @@
 
 実装: `bin/review/score.py`（楽譜モデル）、`bin/review/convert.py`（変換器）、
 `bin/review/apply.py`（適用エンジン）、`bin/review/excerpt.py`（抜粋）、
-`bin/review_apply.py`（CLI）。Python 3.8・stdlib のみ。
-テスト: `tests/review/test_score.py` `test_convert.py` `test_apply.py` `test_excerpt.py`。
+`bin/review/repitch.py`（音高の付け替え → §12）、`bin/review_apply.py`（CLI）。
+Python 3.8・stdlib のみ。
+テスト: `tests/review/test_score.py` `test_convert.py` `test_apply.py` `test_excerpt.py`
+`test_repitch.py`。
 
 ```
 python3 -m unittest discover -s tests/review -p "test_*.py"
@@ -539,3 +541,143 @@ phase1/phase2 のマークのうち、次の 3 種類をページ→段→小節
 - `メモ` は、その mark id に付いた決定ログの `note`（複数あれば最後のもの）。無ければ省略。
 - 先頭の `[…]` はバケツ名（`要手修正` / `拒否×機械チェック未解決` / `未決`）。
   スコープを絞って読みたいときの目印で、並び順自体はページ→段→小節→パートを崩さない。
+
+---
+
+## 12. 音高の付け替え（repitch）
+
+実装 `bin/review/repitch.py`、テスト `tests/review/test_repitch.py`。
+上位仕様 [review-tool.md](review-tool.md) §8「M1 の残課題」の
+「音部記号・調号の修正は、五線上の位置を保ったまま音高を付け替える決定的な変換が必要」がこれ。
+
+Audiveris が音部記号や調号を読み違えると、その小節の音符は **五線上の位置は正しいのに、
+音名（`step` / `octave` / `alter`）が間違った音部記号・調号で解釈されたもの**になる
+（例: Viola がト音記号に変わったのを見落とすと、アルト記号の C4 が B4 として出る = 6 度ずれる）。
+フェーズ 1 で人が「この小節の音部記号は G2 ではなく C3」と承認したとき、各音符の五線上の
+位置を保ったまま正しい音名を計算し直した小節を提案として出す。**AI に読ませる必要の無い
+決定的な変換**で、フェーズ 2 に回る誤りをその分だけ減らせる。
+
+### 12.1 API
+
+```python
+from review.repitch import reclef_cell
+out = reclef_cell(score, 'P3', 11, {'clef': 'C3'}, [{'onset': '4', 'clef': 'G2'}])
+out['content']    # CellContent（attributes / midAttributes / voices）
+out['changed']    # bool。現状の CellContent と何か違えば真
+out['warnings']   # [str, ...]
+```
+
+- `new_attributes` は CellContent の `attributes` と同じ形
+  （`time` / `timeSymbol` / `key` / `clef`）。**キーを省くとその項目は現状のまま**
+  （`{'clef': 'C3'}` なら拍子と調号は動かない）。`{'time': '3/4'}` のように `time` だけ
+  渡すと `timeSymbol` は現状のまま残るので、記号を外したいときは明示的に `None` を渡す。
+- `new_mid_attributes` は `[{'onset': '2', 'clef': 'G2'}, …]`。
+  `None` なら現状の `midAttributes` を維持、`[]` なら全部削除。
+- `score` は書き換えない純関数。返る `content` はすべて新しいオブジェクト。
+
+補助の純関数（単体でテストできる）:
+
+| 関数 | 意味 |
+|---|---|
+| `pitch_to_position(step, octave, clef)` | 音名 → **五線上の位置**（第 1 線 = 0、線と間で 1 ずつ。上が正） |
+| `position_to_pitch(position, clef)` | その逆。`(step, octave)` |
+| `parse_clef('G2(-1)')` | `('G', 2, -1)`。対応外は `RepitchError` |
+| `key_alter_table(fifths)` / `key_alter_for(fifths, step)` | 調号 → 各音名の alter |
+| `accidental_alter('natural')` | `<accidental>` の値 → alter。対応外は `None` |
+| `diatonic_number` / `from_diatonic_number` | 全音階の通し番号（C4 = 28） |
+
+### 12.2 五線上の位置
+
+位置は「第 1 線 = 0、線と間で 1 ずつ増える整数」（第 n 線 = `2*(n-1)`、上が正）。
+音部記号は「その記号が指す音がどの線に乗るか」で決まる:
+
+| 記号 | 指す音 | 例 |
+|---|---|---|
+| `G` | **G4** が `<line>` の線 | `G2` の第 2 線 = G4、`G1` の第 1 線 = G4 |
+| `F` | **F3** が `<line>` の線 | `F4` の第 4 線 = F3、`F3` の第 3 線 = F3 |
+| `C` | **C4** が `<line>` の線 | `C3` の第 3 線 = C4、`C1` `C2` `C4` も同様 |
+
+対応するのは `G` / `F` / `C` に線番号 1–5 が付いたもの（`G1` `G2` / `F3` `F4` `F5` /
+`C1`–`C5`）と、そのオクターブ移高付き（`<clef-octave-change>`。CellContent の表記は
+score.py に合わせて `G2(-1)`）。`percussion` `TAB` `none` や `<line>` の無い記号は
+`RepitchError`——`reclef_cell` はその音符の音高を変えず warnings に書く。
+
+**オクターブ移高の扱い**: MusicXML の `<pitch>` は移高後の実音なので、`G2(-1)` の第 2 線は
+G3。`clef-octave-change` は「同じ位置が 7 全音階分ずれる」として位置の計算に入る。
+
+### 12.3 変換の規則
+
+1. **位置**は、現状の `(step, octave)` と「その音符の時点で有効だった**現状の**音部記号」
+   （小節頭の有効 clef ＋ 現状の `midAttributes`）から求める。新しい音名は、同じ位置を
+   「**新しい**音部記号」（`new_attributes.clef` ＋ `new_mid_attributes`）で読んだもの。
+   `midAttributes` の区切りは **`index` があればそれ**（その `<attributes>` より前にある
+   音符グループの数）、無ければ `onset`（§2.2 と同じ。`<backup>` の後ろに音部記号を置く
+   出力があるので、`index` があるときはそちらが正しい）。
+2. **alter の決め直し**（上から順に当てはめる）:
+   1. XML に `<accidental>` を持つ音符は、**その記号が示す alter をそのまま使う**
+      （印刷された記号は位置が変わっても同じ）。`cautionary` / `parentheses` も同じ扱い。
+      微分音など alter に落ちない値は無視して次の規則に落ちる（warnings）。
+   2. 前の小節から**タイで入ってくる音**（この小節に起点の無い tie stop）は、
+      タイの起点と同じ alter を保つ → §12.4。
+   3. 同じ小節内で**同じ位置に先行する明示の臨時記号**があればそれを引き継ぐ。
+      声部はまたぐ（`accidental_plan` と同じ `(step, octave)` 単位）。
+   4. どれも無ければ **新しい調号**（`new_attributes.key`。小節途中の `key` 変更も効く）が
+      その音名に与える alter。
+3. **音部記号も調号も実質変わらない**（音符ごとに見て有効な clef と key が現状と同じ）なら、
+   `voices` はまったく触らない。拍子だけの変更や、小節末に置かれた「次の段の予告」の
+   音部記号（`P3` idx 10 / 12、`P4` idx 12 が実例）はここに入る。
+   `changed` は attributes / midAttributes / voices の差で決まるので、
+   voices が不変でも attributes が変われば真。
+4. **休符・音価・`onset`・タイの種類・連符・grace・声部・和音の構成は変えない**。
+   和音は音ごとに変換する。`tie` は音名がキーなので**新しい音名に振り直す**（種類は不変）。
+   `pitches` が `[]`（休符）や `"?"`（`<unpitched>`）の音符は触らない。
+
+### 12.4 タイの整合
+
+タイは同じ音を繋ぐので、前の小節から入ってくる音（この小節に起点の無い `stop` /
+`stop+start`）は、タイの起点と同じ alter でなければならない。
+
+- 前セルにタイの起点があり、**付け替えで位置が動かない**（音部記号が同じで調号だけ
+  変わった場合など）なら、その音の alter は **現状のまま**にする
+  （調号で決め直すと繋がらなくなるため）。その alter は以降の同じ位置にも引き継ぐ。
+- 付け替えで **`(step, octave)` が動いた**なら、前セル（今回の変換対象ではない）の起点と
+  必ず食い違う。このときは規則 2 のふつうの順序で alter を決め、**warnings に書く**。
+  前のセルも同じ音部記号に直せば解消する。
+- 前セルに起点が見つからない（片側だけのタイ）ときも warnings に書く。
+
+`reclef_cell` は **1 セルだけ**を変換するので、隣のセルの面倒は見ない。
+複数セルにまたがる音部記号の修正は、セルごとに `reclef_cell` を呼ぶ。
+
+### 12.5 `bin/review_truth_marks.py --repitch`
+
+```
+python3 bin/review_truth_marks.py --xml … --truth … --out … [--idx 0-12] [--repitch]
+```
+
+`--repitch`（既定オフ。付けなければ従来どおり「attributes だけ差し替え・voices は現状のまま」）を
+付けると、**音部記号・調号（小節途中のものを含む）に差があるセル**の提案を `reclef_cell` の
+結果にする。実際に音高が変わったマークだけ:
+
+- `reason` の末尾に `; 音高を五線位置を保って付け替え` が足される
+- `evidence.repitch` が `true`（警告があれば `evidence.repitchWarnings`）
+
+`source` は `"truth"` のまま。音高が変わらなかったセル（小節末の音部記号だけの差など）の
+マークは `--repitch` なしとバイト単位で同じものになる。
+
+### 12.6 既知の制約
+
+1. **提案は必ず「作り直し」になる**（§6.2）。`midAttributes` が変われば作り直し、
+   変わらなくても音高が総取り替えになるのでコスト判定が作り直しに倒れる。
+   スラー・アーティキュレーション・連桁はそのまま失われる（`<print>` `<barline>`
+   `<direction>` は引き継がれる）。§10-3 と同じ既知の制約。
+2. 臨時記号の引き継ぎは **`(step, octave)` 単位**。小節の途中で音部記号が変わると、
+   「同じ五線位置」と「同じ `(step, octave)`」が一致しなくなる。ここでは
+   MusicXML の慣行（＝ `convert.accidental_plan` と同じ）に合わせて `(step, octave)` を採る。
+   出力の `<accidental>` を付け直すのは `convert.accidental_plan` なので、この選び方だと
+   付け替え結果と印刷される臨時記号が一致する。
+3. **五線上の位置そのものを Audiveris が読み違えている音は直らない**。付け替えは
+   「位置は正しい」という前提の変換で、直せるのは「位置は正しいが記号の解釈が違う」分だけ。
+   残りはフェーズ 2（AI）の仕事。
+4. `<transpose>`（移調楽器）と `<clef number>`（複数譜表）は見ない（§10-1 と同じ）。
+5. 声部をまたぐ走査は `(onset, voice)` 順（`accidental_plan` と同じ）。
+   `<backup>` で文書順と鳴る順が食い違う小節では、臨時記号の引き継ぎは**鳴る順**で決まる。
