@@ -4,7 +4,7 @@
 
 Python 3.8 / stdlib のみ。
 
-テキスト表記は ``bin/dump_mxl.py`` の ``serialize_display_line`` と同じ語彙
+テキスト表記は ``tools/dump_mxl.py`` の ``serialize_display_line`` と同じ語彙
 （``v<voice> @<onset> <pitches> <type[.dots]> ...``）に揃えるが、dump_mxl は
 生の ``<duration>`` チック値（``d=...``）を出すのに対し、ここでは
 CellContent の ``dur``（4 分音符単位の分数）を type/dots/tuplet から

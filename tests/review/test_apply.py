@@ -15,12 +15,13 @@ import tempfile
 import unittest
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-if os.path.join(REPO, "bin") not in sys.path:
-    sys.path.insert(0, os.path.join(REPO, "bin"))
+for _p in (os.path.join(REPO, "bin"), REPO):  # bin/ = CLI modules, REPO = review/ package
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 from review.apply import (                                            # noqa: E402
-    apply, apply_run, fold_decisions, freeze, preview_mark, renumber_measures,
-    same_normalized,
+    ApplyError, apply, apply_run, fold_decisions, freeze, preview_mark, renumber_measures,
+    resolve_source, same_normalized,
 )
 from review.score import Score, serialize_tree                        # noqa: E402
 
@@ -596,6 +597,51 @@ class RenumberRealScoreTest(unittest.TestCase):
                 self.assertEqual(after.cell_hash(pid, idx),
                                  before.cell_hash(pid, idx),
                                  "振り直した後: %s idx %d" % (pid, idx))
+
+
+class ResolveSourceTest(unittest.TestCase):
+    """manifest の source.* の解決（実行ディレクトリ基準 → リポジトリルート基準 → cwd）。
+    実データ不要（一時ディレクトリとリポジトリの LICENSE だけを使う）。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.run_dir = os.path.join(self.tmp.name, "runs", "book", "run")
+        os.makedirs(self.run_dir)
+        self.xml = os.path.join(self.tmp.name, "output", "score.musicxml")
+        os.makedirs(os.path.dirname(self.xml))
+        with open(self.xml, "w") as f:
+            f.write("<score-partwise/>")
+
+    def _manifest(self, **source):
+        return {"source": source}
+
+    def test_run_dir_relative(self):
+        m = self._manifest(musicxml="../../../output/score.musicxml",
+                           omr="../../../output/score.musicxml")
+        self.assertEqual(resolve_source(m, self.run_dir), os.path.normpath(self.xml))
+        self.assertEqual(resolve_source(m, self.run_dir, "omr"), os.path.normpath(self.xml))
+
+    def test_repo_root_relative_legacy(self):
+        m = self._manifest(musicxml="LICENSE")
+        self.assertEqual(resolve_source(m, self.run_dir),
+                         os.path.normpath(os.path.join(REPO, "LICENSE")))
+
+    def test_run_dir_wins_over_repo_root(self):
+        local = os.path.join(self.run_dir, "LICENSE")
+        with open(local, "w") as f:
+            f.write("x")
+        m = self._manifest(musicxml="LICENSE")
+        self.assertEqual(resolve_source(m, self.run_dir), os.path.normpath(local))
+
+    def test_absolute(self):
+        self.assertEqual(resolve_source(self._manifest(musicxml=self.xml), self.run_dir), self.xml)
+
+    def test_missing(self):
+        with self.assertRaises(ApplyError):
+            resolve_source(self._manifest(musicxml="nope/missing.musicxml"), self.run_dir)
+        with self.assertRaises(ApplyError):
+            resolve_source(self._manifest(), self.run_dir, "omr")
 
 
 if __name__ == "__main__":

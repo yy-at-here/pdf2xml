@@ -59,11 +59,15 @@ class TestReviewPrepareCli(unittest.TestCase):
     def test_manifest_shape(self):
         with open(os.path.join(self.out_dir, "manifest.json"), encoding="utf-8") as f:
             manifest = json.load(f)
-        # source.musicxml must be a bare path string (not {path,sha256}) -- this is what
-        # bin/review/apply.py's resolve_source() reads directly with os.path.join/isabs.
-        self.assertEqual(manifest["source"]["musicxml"],
-                          "output-run3-p1-4/korngold_quartet.musicxml")
-        self.assertIsInstance(manifest["source"]["musicxml"], str)
+        # source.musicxml / source.omr must be bare path strings (not {path,sha256}),
+        # relative to the run directory -- review/apply.py's resolve_manifest_path()
+        # reads them directly.
+        for key, expected in (("musicxml", MXL_PATH), ("omr", OMR_PATH)):
+            rel = manifest["source"][key]
+            self.assertIsInstance(rel, str)
+            self.assertFalse(os.path.isabs(rel), rel)
+            self.assertEqual(os.path.normpath(os.path.join(self.out_dir, rel)),
+                             os.path.normpath(expected))
         self.assertIn("musicxmlSha256", manifest["source"])
         self.assertIn("omrSha256", manifest["source"])
         self.assertEqual([p["id"] for p in manifest["parts"]], ["P1", "P2", "P3", "P4"])

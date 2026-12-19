@@ -8,7 +8,7 @@ mappingWarnings).
 
 marks.json is ``{"version": 1, "phase": "structure"|"notes", "marks": [...]}``, each mark
 shaped per review-tool.md §4.2, sorted by ``(scope.from, id)`` for stable diffs -- this is
-bin/review/apply.py's own convention (see tests/review/fixtures/marks-phase1.json), not
+review/apply.py's own convention (see tests/review/fixtures/marks-phase1.json), not
 something invented here. ``load_marks``/``write_rule_marks`` implement the merge rule from
 review-tool.md's task brief: replace every ``source == "rule"`` mark with the freshly
 computed ones, leave every other mark (``ai`` / ``ai+rule`` / ``hint``) untouched.
@@ -273,7 +273,7 @@ def phase2_checks(score, mapping_result, explained=None):
 
 def load_marks(path):
     """Read marks.json's ``marks`` list. Accepts either shape: ``{"version":..,"phase":..,
-    "marks":[...]}`` (bin/review/apply.py's own fixtures, e.g. tests/review/fixtures/
+    "marks":[...]}`` (review/apply.py's own fixtures, e.g. tests/review/fixtures/
     marks-phase1.json -- the convention used everywhere else in this tool) or a bare
     ``[...]`` list (also accepted by apply.py's own ``load_marks``)."""
     if not os.path.exists(path):
@@ -288,7 +288,7 @@ def write_rule_marks(path, new_rule_marks, phase_name):
     other mark (ai / ai+rule / hint) is kept as-is. ``phase_name`` is ``"structure"`` (phase
     1) or ``"notes"`` (phase 2) -- the file-level ``phase`` field, matching every mark's own
     ``"phase"`` key. Writes ``{"version": 1, "phase": phase_name, "marks": [...]}``
-    (bin/review/apply.py's convention -- see tests/review/fixtures/marks-phase1.json),
+    (review/apply.py's convention -- see tests/review/fixtures/marks-phase1.json),
     marks pretty-printed and sorted by (scope.from, id) for stable diffs, atomically (tmp
     file + rename)."""
     existing = load_marks(path)

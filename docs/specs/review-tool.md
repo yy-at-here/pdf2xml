@@ -57,7 +57,7 @@ export       corrected.musicxml + manual-todo.md（要手修正の一覧）+ rep
 ### 4.1 配置
 
 ```
-review/<book>/<run>/                例: review/korngold_quartet/p1-4/
+runs/<book>/<run>/                例: runs/korngold_quartet/p1-4/
   manifest.json                     入力ファイルのパスと sha256、パート一覧、ページ→段→idx の対応、ツール版
   cells.json                        セルごと: ページ画像上の bbox、イベント列、ハッシュ、機械チェック結果
   crops/                            生成物（gitignore。原本由来の画像なのでリポジトリに入れない）
@@ -71,7 +71,7 @@ review/<book>/<run>/                例: review/korngold_quartet/p1-4/
 
 実装後の詳細仕様（この文書より優先）:
 - [review-data-cells.md](review-data-cells.md) — manifest.json / cells.json、切り抜き（`crops/ai/` = AI 入力用の原寸 PNG、
-  `crops/ui/` = 画面用の縮小 WebP）、余白の定義、% 座標。`manifest.source.musicxml` は裸のパス文字列。
+  `crops/ui/` = 画面用の縮小 WebP）、余白の定義、% 座標。`manifest.source.musicxml` は裸のパス文字列（実行ディレクトリ基準。古い manifest はリポジトリルート基準）。
 - [review-data-marks.md](review-data-marks.md) — CellContent（`midAttributes[].index` の追加あり）、
   marks.json（`{"version":1,"phase":…,"marks":[…]}` の包み）、decisions.jsonl、ハッシュの正規化、apply の意味論と既知の制約。
 
@@ -118,7 +118,7 @@ review/<book>/<run>/                例: review/korngold_quartet/p1-4/
 }
 ```
 
-- 表記は `bin/dump_mxl.py` のダンプと同じ規約（検証で実績がある）。
+- 表記は `tools/dump_mxl.py` のダンプと同じ規約（検証で実績がある）。
 - 各提案が「その小節で有効な attributes」を自前で持つので、提案同士は順序に依存しない。
   `<attributes>` の出し入れは適用エンジンの正規化（§5）が行う。
 - フェーズ 2 の提案は attributes を変えられない。AI が音部記号等を疑ったら `structure-suspect`（提案なし）を出し、
@@ -268,9 +268,9 @@ M1 で比較する方式（同じ p1-4 で計測して選ぶ）:
 
 | | 内容 | 完了条件 | 担当の目安 |
 |---|---|---|---|
-| **M0 データ基盤**（実装済み 2026-09-19） | `prepare`（.omr の座標 → cells.json、切り抜き、.omr スタック ↔ XML idx の対応付けと検算）、`excerpt`、`apply` とそのテスト、スキーマ文書。コードは `bin/review/` と `bin/review_{prepare,check,apply}.py`、テストは `tests/review/`（`python3 -m unittest discover -s tests/review -p "test_*.py"`） | 承認ゼロで apply → ベースとバイト一致 / モックの 7 マークを CellContent で書いたフィクスチャで期待どおりの XML / 提案の適用が順序非依存・Undo 可 / p1-4 の全 260 セルの切り抜きが正しい位置、対応付けの警告 0 | Sonnet（apply の差分編集は Opus） |
+| **M0 データ基盤**（実装済み 2026-09-19） | `prepare`（.omr の座標 → cells.json、切り抜き、.omr スタック ↔ XML idx の対応付けと検算）、`excerpt`、`apply` とそのテスト、スキーマ文書。コードは `review/` と `bin/review_{prepare,check,apply}.py`、テストは `tests/review/`（`python3 -m unittest discover -s tests/review -p "test_*.py"`） | 承認ゼロで apply → ベースとバイト一致 / モックの 7 マークを CellContent で書いたフィクスチャで期待どおりの XML / 提案の適用が順序非依存・Undo 可 / p1-4 の全 260 セルの切り抜きが正しい位置、対応付けの警告 0 | Sonnet（apply の差分編集は Opus） |
 | **M1 AI 精度検証** | `review_ai.py`（並列・再開・キャッシュ）、プロンプトと画像の各方式、計測スクリプト、レポート | 下の go/no-go を判定できる数値が出る | プロンプト設計と読み取りは Opus、ハーネスは Sonnet |
-| **M2 レビュー UI**（実装済み 2026-09-20。デモデータは `review/korngold_quartet/p1-eval-ui`） | §7。p1-4 の実提案で動かす | 2 フェーズを通して p1-4 を最後までレビューでき、corrected.musicxml が tonaly で開ける | Opus / Sonnet |
+| **M2 レビュー UI**（実装済み 2026-09-20。デモデータは `runs/korngold_quartet/p1-eval-ui`） | §7。p1-4 の実提案で動かす | 2 フェーズを通して p1-4 を最後までレビューでき、corrected.musicxml が tonaly で開ける | Opus / Sonnet |
 | **M3 再提案と書き出し** | ヒント付き再提案、manual-todo.md、report.json（カテゴリ別承認率） | 拒否 → ヒント → 新提案 → 承認 が UI で完結 | Sonnet |
 | **M4 全曲展開** | ベースの決定（実験パッチ版での全ページ再実行の要否）、楽章分割と .omr ページの対応、性能、AI 実行時間の実測 | mvt1 全体をレビューできる | 判断はメイン |
 
@@ -285,9 +285,9 @@ M1 で比較する方式（同じ p1-4 で計測して選ぶ）:
 ### M1 の結果（2026-09-19）— 判定: **go**
 
 対象は p.1（idx 0–12 × 4 パート = 52 セル）。構造（m.7 の拍子、Viola の音部記号）を正解どおりにフェーズ 1 で確定した
-計測用ディレクトリ `review/korngold_quartet/p1-eval/` で、音符の読み取りだけを測った。AI は Sonnet、`claude -p`、
+計測用ディレクトリ `runs/korngold_quartet/p1-eval/` で、音符の読み取りだけを測った。AI は Sonnet、`claude -p`、
 1 スタック（1 小節 × 4 パート）= 1 呼び出し。詳細は [review-ai.md](review-ai.md)、正解データと裁定は
-`review/korngold_quartet/p1-4/truth/`（`page-1.json`、`page-1.md`、`adjudication-page-1.md`）。
+`runs/korngold_quartet/p1-4/truth/`（`page-1.json`、`page-1.md`、`adjudication-page-1.md`）。
 
 | 方式（tag） | 検出率 | 誤マーク率 | 提案の完全一致率 | 部分一致率 |
 |---|---:|---:|---:|---:|
@@ -322,19 +322,19 @@ M1 の残課題: idx 0 の実行、セル切り抜きの可変余白。プロン
 ### フェーズ 1（構造）の AI レビューと提案生成（実装済み 2026-09-20）
 
 - **AI のユニット = 段**。段の画像＋各小節のスタック画像＋XML 側の有効状態の表を渡し、各小節頭の拍子記号、調号、
-  パートごとの音部記号（小節途中・小節末の予告を含む）、小節数を読ませる（`bin/review/ai_structure.py`、
+  パートごとの音部記号（小節途中・小節末の予告を含む）、小節数を読ませる（`review/ai_structure.py`、
   `bin/review_ai.py run --phase 1`、プロンプト `structure-verify-v1`。詳細は [review-ai.md](review-ai.md) §11）。
 - **拍子**は全パート同じ変更なら 1 件のスタックマーク。機械チェック（過半のパートが同じ量だけ過不足）と AI の読みが
   一致すれば `ai+rule` で確信度を上げ、食い違えば両方の根拠を理由に書いて下げる。
 - **音部記号・調号**の提案は、**各音符の五線上の位置を保ったまま音名を計算し直す決定的な変換**
-  （`bin/review/repitch.py` の `reclef_cell`。印刷された臨時記号は保ち、無い音は新しい調号から決め直す。
+  （`review/repitch.py` の `reclef_cell`。印刷された臨時記号は保ち、無い音は新しい調号から決め直す。
   詳細は [review-data-marks.md](review-data-marks.md) §12）で作る。実データの Viola m.11（ト音記号と誤読、原本はアルト記号）では、
   付け替えだけで一致が 0/10 音 → 9/10 音になった（残る 1 音は Audiveris が五線位置自体を読み違えたもので、フェーズ 2 の仕事）。
 - **小節数の不一致**は提案なしのマーク（分割位置を決定的に決められないため）。
 - p.1 での実測（Sonnet、3 段 = 3 呼び出し）: **検出率 100%（誤りセル 8/8）、誤マーク 0%、提案の完全一致 100%**。
   1 呼び出し約 35〜40 秒・約 0.10 ドル相当（フェーズ 2 の 1/5 以下）。小節末の予告の音部記号の連鎖（Viola m.10–12）と、
   XML にだけある幽霊の音部記号（Cello m.12）も正しく指摘した。p.2 以降は未計測。
-- 実フローを試すディレクトリ: `review/korngold_quartet/p1-flow`（p.1 のフェーズ 1 AI マークを反映済み。
+- 実フローを試すディレクトリ: `runs/korngold_quartet/p1-flow`（p.1 のフェーズ 1 AI マークを反映済み。
   構造を確定した後、`bin/review_ai.py run --phase 2 …` → `promote` でフェーズ 2 のマークを作る）。
 
 ## 9. 見送った案

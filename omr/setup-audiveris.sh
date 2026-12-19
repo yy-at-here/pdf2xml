@@ -85,4 +85,4 @@ install_tessdata
 
 echo
 "$APP/Contents/MacOS/Audiveris" -version 2>&1 | grep -E 'Version:|OCR Engine:'
-echo "Ready. Convert a score with: bin/pdf2musicxml.sh scoredata/your-score.pdf"
+echo "Ready. Convert a score with: omr/pdf2musicxml.sh scoredata/your-score.pdf"

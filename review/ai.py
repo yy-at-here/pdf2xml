@@ -9,10 +9,10 @@ Python 3.8 / stdlib のみ。``claude -p`` をスタック（1 小節×全パー
 使い方（CLI は ``bin/review_ai.py``）::
 
     from review.ai import AiContext, run, promote
-    ctx = AiContext('review/korngold_quartet/p1-4', 'smoke',
+    ctx = AiContext('runs/korngold_quartet/p1-4', 'smoke',
                     mode='verify', model='sonnet', guides=False)
     summary = run(ctx, [5, 7, 8])
-    promote('review/korngold_quartet/p1-4', 'smoke')
+    promote('runs/korngold_quartet/p1-4', 'smoke')
 
 主な構成:
 
@@ -36,14 +36,15 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-_BIN_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if _BIN_DIR not in sys.path:
-    sys.path.insert(0, _BIN_DIR)
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
 
 from review import evtext                                             # noqa: E402
 from review import guides as guides_mod                                # noqa: E402
 from review.apply import (                                            # noqa: E402
     fold_decisions, load_decisions, load_manifest, manifest_part_names,
+    resolve_manifest_path,
 )
 from review.score import Score, parse_frac, voice_sort_key             # noqa: E402
 
@@ -465,13 +466,10 @@ class AiContext(object):
         rel = (self.manifest.get("source") or {}).get("musicxml")
         if not rel:
             raise AiError("manifest に source.musicxml がありません")
-        repo_root = os.path.dirname(os.path.dirname(os.path.dirname(
-            os.path.abspath(__file__))))
-        for root in (repo_root, os.getcwd(), self.run_dir):
-            cand = os.path.join(root, rel)
-            if os.path.exists(cand):
-                return cand
-        raise AiError("MusicXML が見つかりません: %s" % rel)
+        path = resolve_manifest_path(rel, self.run_dir)
+        if path is None:
+            raise AiError("MusicXML が見つかりません: %s" % rel)
+        return path
 
     def note_call(self):
         with self._call_lock:

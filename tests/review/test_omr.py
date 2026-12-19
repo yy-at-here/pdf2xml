@@ -14,8 +14,9 @@ import unittest
 _TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
 _REPO_ROOT = os.path.dirname(os.path.dirname(_TESTS_DIR))
 _BIN_DIR = os.path.join(_REPO_ROOT, "bin")
-if _BIN_DIR not in sys.path:
-    sys.path.insert(0, _BIN_DIR)
+for _p in (_BIN_DIR, _REPO_ROOT):  # bin/ = CLI modules, repo root = review/ package
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 from review.omr import OmrBook, parse_sheet_spec, _interp_y  # noqa: E402
 
@@ -59,7 +60,7 @@ class TestInterpY(unittest.TestCase):
 
 class TestOmrBookSheet1(unittest.TestCase):
     """Fixed-value checks against the coordinates confirmed by hand on p.1 (see
-    docs/specs/review-tool.md and bin/review/omr.py's module docstring)."""
+    docs/specs/review-tool.md and review/omr.py's module docstring)."""
 
     @classmethod
     def setUpClass(cls):

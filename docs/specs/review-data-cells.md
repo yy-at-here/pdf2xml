@@ -1,9 +1,9 @@
 # manifest.json / cells.json — スキーマ (M0 データ基盤)
 
 `docs/specs/review-tool.md` §4.1/§6 の実装。生成元: `bin/review_prepare.py`
-（`bin/review/omr.py` + `bin/review/mapping.py` + `bin/review/crops.py` + `bin/review/score.py`）。
+（`review/omr.py` + `review/mapping.py` + `review/crops.py` + `review/score.py`）。
 
-対象ファイルは `review/<book>/<run>/manifest.json` と `review/<book>/<run>/cells.json`。
+対象ファイルは `runs/<book>/<run>/manifest.json` と `runs/<book>/<run>/cells.json`。
 両方とも git に入れる想定（`crops/` だけ `.gitignore`）。`bin/review_prepare.py` は既存ファイルが
 あれば同じ入力から同じ内容を再生成する（冪等）。
 
@@ -13,7 +13,7 @@
   縦の列で、そのシステムの全パートに共通の `left`/`right` を持つ。つまり
   `review-tool.md` §2 の「スタック: ある idx の全パート」と同じもの。CAUTIONARY な
   スタック（段末の予告記号）は小節ではないので `idx` を持たない。
-- **idx**: `bin/review/mapping.py` が「シート昇順→システム昇順→スタック左→右」の順に
+- **idx**: `review/mapping.py` が「シート昇順→システム昇順→スタック左→右」の順に
   実スタックを並べて 0 始まりで振った通し番号。MusicXML 側の `<part>` の文書順
   measure index と 1:1 に対応する（対応付けの検算は後述）。
 
@@ -25,8 +25,8 @@
   "generatedAt": "2026-09-19T12:00:00Z",
   "tool": { "name": "review_prepare.py", "version": "0.1" },
   "source": {
-    "omr": "output-run3-p1-4/korngold_quartet.omr",
-    "musicxml": "output-run3-p1-4/korngold_quartet.musicxml",
+    "omr": "../../../output-run3-p1-4/korngold_quartet.omr",        // 実行ディレクトリ基準
+    "musicxml": "../../../output-run3-p1-4/korngold_quartet.musicxml",
     "omrSha256": "…",
     "musicxmlSha256": "…"
   },
@@ -54,19 +54,30 @@
 }
 ```
 
-- `source.omr` / `source.musicxml` は **リポジトリルート相対パスの文字列そのもの**
+- `source.omr` / `source.musicxml` は **パス文字列そのもの**
   （`{path,sha256}` のようなネストしたオブジェクトにはしない）。`source.omrSha256` /
   `source.musicxmlSha256` にファイル全体の sha256（内容が変わったことを検知するためのもの。
   `--sheets` で一部だけ処理していても、ファイル全体のハッシュを書く）。
-  **`manifest['source']['musicxml']` は `bin/review/apply.py` の `resolve_source()` が
-  `os.path.isabs(rel)` / `os.path.join(root, rel)` として直接読む（文字列であることが前提）。
+  **`manifest['source']['musicxml']` / `['omr']` は `review/apply.py` の
+  `resolve_manifest_path()`（`resolve_source()` 経由）が直接パスとして読む（文字列であることが前提）。
   `manifest['parts']` も同ファイルが読む。どちらもキー名・型を変更しない。**
+- パスの基準（2026-12 から）: `review_prepare.py` は **実行ディレクトリ（`--out`）からの相対パス**を書く
+  （例 `runs/korngold_quartet/p1-4/` なら `../../../output-run3-p1-4/korngold_quartet.musicxml`）。
+  これでリポジトリの置き場所や実行ディレクトリの置き場所（`REVIEW_ROOT`）に依存しない。
+  それ以前の manifest は **リポジトリルート相対**（上の例の `output-run3-p1-4/korngold_quartet.musicxml`）。
+  解決側（`resolve_manifest_path()`、`review.ai.AiContext`、`bin/review_check.py`、UI サーバの
+  `basePathFor`）は次の順に探すので、どちらの形式もそのまま読める:
+  1. 絶対パスならそのまま
+  2. 実行ディレクトリ基準
+  3. リポジトリルート基準（旧形式）
+  4. カレントディレクトリ基準
+  5. 実行ディレクトリの祖先ディレクトリ基準（Python のみ）
 - `parts[].name` は MusicXML の `<part-name>`（この楽譜は 4 パートとも `"Voice"` — 手掛かりに
-  ならない）ではなく、`bin/dump_mxl.py` の `PART_NAMES` と同じ固定表（Violin 1/Violin
+  ならない）ではなく、`tools/dump_mxl.py` の `PART_NAMES` と同じ固定表（Violin 1/Violin
   2/Viola/Cello）を使う。
 - `systems[].bbox` は **crops/ai/system-*.png と同じ矩形**（マージン込み。§「切り抜きの余白」参照）。
   ページ画像 px。UI がページ画像上にシステムの枠を描くときはこの bbox をそのまま使える。
-- `mappingWarnings` は `bin/review/mapping.py` の `MappingResult.warnings` をそのまま
+- `mappingWarnings` は `review/mapping.py` の `MappingResult.warnings` をそのまま
   JSON化したもの。`kind` は `count-mismatch`（あるシステムで実スタック数と XML 側の
   小節数が合わない）/ `width-ratio`（幅比が閾値 6pt 以上ずれる）/
   `part-disagreement`（パート間で `<print>` の区切り位置が食い違う）/
@@ -126,18 +137,18 @@
 - `staffLines`: そのセルの x 範囲（`stack.left`/`stack.right`）における 5 本の五線の y を、
   各線の点列から線形補間したもの（`omr.PartStaff.staff_lines_range`）。上から下の順。
   音名の目盛りを描くための材料（review-tool.md §6 の「目盛り付き拡大画像」）。
-- `hash` / `status` / `expected` / `actual` / `content`: `bin/review/score.py` の
+- `hash` / `status` / `expected` / `actual` / `content`: `review/score.py` の
   `cell_hash` / `fill_status` / `cell_content` をそのまま埋める。**`score.py` が読み込め
   ない環境では cell ごとに `null` を入れ、cells.json の末尾（トップレベル）に
   `"scoreUnavailable": true` を立てる**（M0 の受け入れ条件 4 は score.py が使える場合の話。
   使えない場合でも座標・切り抜きは完成させる）。
 - `stacks[idx].abnormalParts`: その idx で Audiveris が `abnormal="true"` を付けた
   パート ID のリスト（`<measure abnormal="true">`）。フェーズ 2 の機械チェック
-  （`bin/review/checks.py`）が拾う。
+  （`review/checks.py`）が拾う。
 
 ## 切り抜きの余白（interline 単位）
 
-すべて `bin/review/crops.py` の定数。DPI が変わっても同じ見た目になるよう、マージンは
+すべて `review/crops.py` の定数。DPI が変わっても同じ見た目になるよう、マージンは
 その領域の interline（`il` = 五線間隔 = `(y_bottom-y_top)/4`）の倍数で決める。
 
 | 画像 | x 範囲 | y 範囲 | 備考 |
@@ -175,4 +186,4 @@ crops/ui/page-{sheet}.webp
 `output-run3-p1-4/`（パッチ適用ビルドの 3 回目の実行）はそのバグが直っており
 **65 小節/パート・260 セル**になる。`.omr` 側のスタック数（シート別に 13+18+17+17=65）と
 MusicXML 側の `<print new-system/new-page>` から数えた小節数が完全に一致し、
-`bin/review/mapping.py` の `mappingWarnings` は **0 件**。
+`review/mapping.py` の `mappingWarnings` は **0 件**。

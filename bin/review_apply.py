@@ -9,17 +9,17 @@ docs/specs/review-data-marks.md。
 
 Usage:
     # 承認済みを適用して <run>/corrected.musicxml を上書きし、report を JSON で出す
-    python3 bin/review_apply.py apply --run review/korngold_quartet/p1-4 --phase 2
+    python3 bin/review_apply.py apply --run runs/korngold_quartet/p1-4 --phase 2
 
     # フェーズ 1 を確定して <run>/phase2/base.musicxml を書く（小節番号を振り直す）
-    python3 bin/review_apply.py freeze --run review/korngold_quartet/p1-4
+    python3 bin/review_apply.py freeze --run runs/korngold_quartet/p1-4
 
     # 単独で描画できる抜粋 XML を stdout に出す
     python3 bin/review_apply.py excerpt --xml output-run3-p1-4/korngold_quartet.musicxml \\
         --parts P1,P2,P3,P4 --from 5 --to 8 --clean --part-names Vn1,Vn2,Va,Vc
 
     # 1 マークの「現状 / 提案後」を JSON で出す（提案後は変更音符に色が付く）
-    python3 bin/review_apply.py preview --run review/korngold_quartet/p1-4 \\
+    python3 bin/review_apply.py preview --run runs/korngold_quartet/p1-4 \\
         --phase 2 --mark p2-0007-P3-n3
 
     # 1 セルの CellContent・ハッシュ・拍の過不足を JSON で出す
@@ -34,7 +34,7 @@ import json
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # repo root -> review/
 
 from review import convert                                           # noqa: E402
 from review.apply import (                                           # noqa: E402

@@ -3,12 +3,12 @@
 """review/score.py -- AI 校正レビューツールの楽譜モデル（MusicXML の読み取り側）。
 
 Python 3.8 / stdlib のみ。イベント列・有効状態・拍の過不足の意味論は
-``bin/dump_mxl.py`` と同じ（p1-4 の検証で実績がある読み方）。
+``tools/dump_mxl.py`` と同じ（p1-4 の検証で実績がある読み方）。
 
 使い方::
 
     import sys, os
-    sys.path.insert(0, '<repo>/bin')
+    sys.path.insert(0, '<repo>')
     from review.score import Score
 
     sc = Score.load('output-run3-p1-4/korngold_quartet.musicxml')

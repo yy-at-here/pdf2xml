@@ -6,7 +6,7 @@ Python 3.8 / stdlib のみ。仕様は docs/specs/review-tool.md §6, docs/specs
 
 Usage::
 
-    python3 bin/review_ai.py run --run review/korngold_quartet/p1-4 --phase 2 \\
+    python3 bin/review_ai.py run --run runs/korngold_quartet/p1-4 --phase 2 \\
         --idx 5,7,8 --mode verify --model sonnet --tag smoke [--guides] \\
         [--jobs 3] [--dry-run] [--limit-calls 6] [--max-thinking-tokens 8000] \\
         [--prompt-version v1|v2] [--no-tie-pairing]
@@ -14,17 +14,17 @@ Usage::
     # 同じ tag を --idx を分けて複数回実行しても marks.json は消えない
     # （tag の raw/ にある全ユニットから毎回作り直す）。小節線をまたぐタイの
     # 自動対応付け（§4.1）はここでも効く。無効化するなら --no-tie-pairing。
-    python3 bin/review_ai.py resynth --run review/korngold_quartet/p1-4 --tag smoke
+    python3 bin/review_ai.py resynth --run runs/korngold_quartet/p1-4 --tag smoke
 
-    python3 bin/review_ai.py promote --run review/korngold_quartet/p1-4 --tag smoke
+    python3 bin/review_ai.py promote --run runs/korngold_quartet/p1-4 --tag smoke
 
-    python3 bin/review_ai.py guides --run review/korngold_quartet/p1-4 --idx 5,7,8 \\
-        [--xml review/korngold_quartet/p1-4/phase2/base.musicxml]
+    python3 bin/review_ai.py guides --run runs/korngold_quartet/p1-4 --idx 5,7,8 \\
+        [--xml runs/korngold_quartet/p1-4/phase2/base.musicxml]
 
     # ヒント付き再提案（M3）: 1 セル（1 パート×1 小節）に対して、人のヒントを
     # 最優先の情報として claude -p に渡し、新しいマーク（source:"hint"）を
     # phase2/marks.json に追記する。元マークは消さない。
-    python3 bin/review_ai.py repropose --run review/korngold_quartet/p1-4 --phase 2 \\
+    python3 bin/review_ai.py repropose --run runs/korngold_quartet/p1-4 --phase 2 \\
         --mark p2-0007-P3-a1 --hint "3拍目の最後はEナチュラル" [--model sonnet] \\
         [--timeout 600] [--dry-run]
 
@@ -38,7 +38,7 @@ import json
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # repo root -> review/
 
 from review import ai as ai_mod                                        # noqa: E402
 from review import ai_structure as struct_mod                          # noqa: E402

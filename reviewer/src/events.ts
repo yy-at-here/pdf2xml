@@ -2,7 +2,7 @@ import type { CellContent, CellEvent } from './shared/api'
 
 /**
  * CellContent（イベント列）を等幅テキストにする。
- * 表記は `bin/review/evtext.py` の `format_event` と同じ:
+ * 表記は `review/evtext.py` の `format_event` と同じ:
  * `v<voice> @<onset> <pitches> <type>[.<dots>] [<actual>:<normal>] [grace] [tie=…] [dur=…]`
  */
 

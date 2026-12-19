@@ -2,7 +2,7 @@
 # Convert a PDF score to MusicXML with Audiveris, emitting both the compressed
 # .mxl and an uncompressed .musicxml alongside it.
 #
-#   bin/pdf2musicxml.sh scoredata/korngold_quartet.pdf [output-dir]
+#   omr/pdf2musicxml.sh scoredata/korngold_quartet.pdf [output-dir]
 #
 # Set SHEETS to limit the pages processed, e.g. SHEETS="1 4-5".
 # Set DPI to override the render resolution (see the note on DPI below).
@@ -27,7 +27,7 @@ BIN="$APP/Contents/MacOS/Audiveris"
 DPI="${DPI:-450}"
 
 [[ -f "$PDF" ]] || { echo "No such file: $PDF" >&2; exit 1; }
-[[ -x "$BIN" ]] || { echo "Audiveris not found at $APP — run bin/setup-audiveris.sh first." >&2; exit 1; }
+[[ -x "$BIN" ]] || { echo "Audiveris not found at $APP — run omr/setup-audiveris.sh first." >&2; exit 1; }
 
 mkdir -p "$OUT"
 

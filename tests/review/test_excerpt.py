@@ -16,8 +16,9 @@ import unittest
 import xml.etree.ElementTree as ET
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-if os.path.join(REPO, "bin") not in sys.path:
-    sys.path.insert(0, os.path.join(REPO, "bin"))
+for _p in (os.path.join(REPO, "bin"), REPO):  # bin/ = CLI modules, REPO = review/ package
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 from review.apply import apply, freeze                                # noqa: E402
 from review.excerpt import excerpt, standalone_measure                # noqa: E402

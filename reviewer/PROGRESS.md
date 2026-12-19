@@ -19,7 +19,7 @@ OSMD の使い方は `reviewer/docs/mock-template.html`（モックの実装を�
 - `POST /api/freeze`（freeze → `review_check --phase 2`）
 - 楽譜ロジックは持たず `bin/review_apply.py` / `bin/review_check.py` を `execFile` で呼ぶだけ。
   実行ディレクトリ単位で直列化（apply と読み出しが競合しない）。
-- パス検証: `run` は `<book>/<run>` の形のみ、`..`・絶対パス・review ルート外・manifest.json の無い所は 400。
+- パス検証: `run` は `<book>/<run>` の形のみ、`..`・絶対パス・runs ルート外・manifest.json の無い所は 400。
   切り抜きは `crops/ui/` 配下のみ（`crops` が別ランへのシンボリックリンクでも配信できるよう、実体ではなく相対パスの形で検証）。
 - キャッシュ: 段の抜粋 XML・preview・セル内容（いずれもベースの mtime をキーに含める）、apply の report。
 
@@ -41,7 +41,7 @@ OSMD の使い方は `reviewer/docs/mock-template.html`（モックの実装を�
   リポジトリのデータは書き換えない。内容: runs / state / 承認 → 段の XML に反映 → reset で元に戻る /
   重なりの 409 と記録の取り消し / 提案なしの承認は 400・メモ付き拒否 / preview / 切り抜きの許可パス / run のパス検証。
 - headless Chrome（CDP 経由）で p.1 フェーズ 2・承認後・フォーカス表示・フェーズ 1 を撮影し目視確認（下記）。
-- 計測用 `review/korngold_quartet/p1-eval` は触らず、作業コピー `review/korngold_quartet/p1-eval-ui`
+- 計測用 `runs/korngold_quartet/p1-eval` は触らず、作業コピー `runs/korngold_quartet/p1-eval-ui`
   （crops はリンクのまま）に対してのみ書き込み。確認後はすべて未決に戻してある。
 
 ### 実測（`p1-eval-ui`、フェーズ 2 = 148 マーク / 260 セル）
@@ -123,10 +123,10 @@ Python 側（`bin/review_ai.py repropose`・`bin/review_export.py`）は実装�
   音の音名を書き換えて返す。`REVIEW_CLAUDE_STUB_MODE`/`_DELAY_MS` で挙動を切り替え）に差し替えて検証。
   running → done の遷移、`source:"hint"`/`supersedes` 付きマークの追記、二重実行の 409、
   承認済みマークへの repropose がエラーになること、export が 3 ファイルを作ること、
-  `export/file` の名前検証。実データ（`review/korngold_quartet/p1-eval`）を `os.tmpdir()` に
+  `export/file` の名前検証。実データ（`runs/korngold_quartet/p1-eval`）を `os.tmpdir()` に
   コピーしたフィクスチャに対してのみ実行し、リポジトリのデータは書き換えない。
 - headless Chrome（CDP、arm64 の Chromium。x64 + Rosetta より大幅に速い）で、
-  `REVIEW_ROOT` を一時コピー（`review/korngold_quartet/p1-eval` を複製し `crops` は
+  `REVIEW_ROOT` を一時コピー（`runs/korngold_quartet/p1-eval` を複製し `crops` は
   `p1-4/crops` へ絶対パスの symlink）に向け、上と同じスタブで dev サーバを起動して確認:
   「再提案の実行中」「完了して hint マークが選択された状態（ヒント・元マークの表示つき）」
   「書き出しモーダル」「置き換え済みマークの一覧表示・→ 再提案あり リンク」。
@@ -181,8 +181,8 @@ repropose ジョブが apply/preview/export と同じ直列化キュー（`pytho
 - **marks.json の書き込みの原子性（確認）**: repropose・apply/preview/export は別キューになった
   ので実時間で並行しうる。apply 側は marks.json を読むだけなので、書き込みが原子的
   （一時ファイル + `os.replace`）なら壊れた内容を読むことはない。確認した結果:
-  `bin/review/ai.py` の `_write_json_atomic`（`repropose`・`promote`・`run`/`resynth` が使う）も、
-  `bin/review/checks.py` の `write_rule_marks`（`review_check.py`・`review_prepare.py` が使う）も、
+  `review/ai.py` の `_write_json_atomic`（`repropose`・`promote`・`run`/`resynth` が使う）も、
+  `review/checks.py` の `write_rule_marks`（`review_check.py`・`review_prepare.py` が使う）も、
   **どちらも既に**一時ファイル（`<path>.tmp`）に書いてから `os.replace` で置き換える形になって
   いた。**Python の書き込みコードは変更していない。** `tests/review/test_repropose.py` に
   `os.replace` を横取りして「置き換え直前まで宛先は前の内容のまま／置き換え元は既に完全な
@@ -225,7 +225,7 @@ repropose ジョブが apply/preview/export と同じ直列化キュー（`pytho
   同じ実行ディレクトリへの承認・拒否・プレビュー取得がキューで待たされる~~ →
   **検収で見つかった修正（2026-09-20）で解消**。repropose は専用キューに分離し、他の操作を
   待たせないようにした（詳細は上記セクション参照）。
-- 手動確認で `REVIEW_ROOT` の一時コピーの `crops` を `review/korngold_quartet/p1-4/crops` への
+- 手動確認で `REVIEW_ROOT` の一時コピーの `crops` を `runs/korngold_quartet/p1-4/crops` への
   symlink にしたところ、ヒント切り抜き（`crops/ai-guides/cell-XXXX-*.png`）がまだキャッシュされて
   いなかった idx（14/16/17 の一部）について、ImageMagick が **p1-4 側の実体に**新しい画像を書いた
   （`crops/` は gitignore 済みで、機械的に作り直せる派生データなので実害はない。marks.json・

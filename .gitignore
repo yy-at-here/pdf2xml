@@ -5,7 +5,7 @@
 # Tests that need them skip themselves when they are absent.
 /scoredata/
 /output*/
-/review/
+/runs/
 /tests/review/fixtures/
 # Measure-by-measure transcriptions of pages 1-4 made during the OMR verification.
 /docs/verification/
@@ -21,7 +21,7 @@
 
 patches
 
-# Python bytecode cache (bin/review/, tests/review/).
+# Python bytecode cache (review/, tests/review/).
 __pycache__/
 *.pyc
 

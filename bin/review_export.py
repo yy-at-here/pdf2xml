@@ -17,7 +17,7 @@ manifest.json を読み、次の 3 ファイルを書く（既定では ``--run`
 
 Usage::
 
-    python3 bin/review_export.py --run review/korngold_quartet/p1-4 \\
+    python3 bin/review_export.py --run runs/korngold_quartet/p1-4 \\
         [--out-dir some/other/dir]
 
 読むだけ（実行ディレクトリを書き換えない。3 ファイルは ``--out-dir``、省略時は
@@ -29,7 +29,7 @@ import json
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # repo root -> review/
 
 from review.report import (                                          # noqa: E402
     build_report, compute_manual_todo, render_manual_todo_markdown,

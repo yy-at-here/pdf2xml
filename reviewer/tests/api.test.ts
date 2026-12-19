@@ -1,8 +1,8 @@
 /**
  * サーバ API の結合テスト。
  *
- * 実データ（review/korngold_quartet/p1-eval）の一時コピーに対して、実際の Vite dev サーバを
- * 立てて叩く。`crops` は元の実体（review/korngold_quartet/p1-4/crops）へのシンボリックリンクに
+ * 実データ（runs/korngold_quartet/p1-eval）の一時コピーに対して、実際の Vite dev サーバを
+ * 立てて叩く。`crops` は元の実体（runs/korngold_quartet/p1-4/crops）へのシンボリックリンクに
  * し直すので、画像は複製しない。
  *
  *   npm test
@@ -27,8 +27,8 @@ import { createServer, type ViteDevServer } from 'vite'
 const HERE = dirname(fileURLToPath(import.meta.url))
 const REVIEWER_DIR = join(HERE, '..')
 const REPO_ROOT = join(REVIEWER_DIR, '..')
-const SOURCE_RUN = join(REPO_ROOT, 'review', 'korngold_quartet', 'p1-eval')
-const SOURCE_CROPS = join(REPO_ROOT, 'review', 'korngold_quartet', 'p1-4', 'crops')
+const SOURCE_RUN = join(REPO_ROOT, 'runs', 'korngold_quartet', 'p1-eval')
+const SOURCE_CROPS = join(REPO_ROOT, 'runs', 'korngold_quartet', 'p1-4', 'crops')
 
 const RUN_KEY = 'korngold_quartet/p1-eval'
 const MARK = 'p2-0001-P2-a1'
@@ -534,13 +534,18 @@ describe('reviewer API', { concurrency: 1 }, () => {
     assert.equal(started.status, 200)
 
     // Python 側の「承認済みなら弾く」事前検証は起動直後（marks.json 読み込み直後、claude を
-    // 呼ぶ前）に 1 回だけ行われる（bin/review/ai.py の repropose()）。ここでの承認は
+    // 呼ぶ前）に 1 回だけ行われる（review/ai.py の repropose()）。ここでの承認は
     // 「その事前検証より後（claude 呼び出し中）」に起きたことにしたいので、stage が
     // calling（= 事前検証を通過して claude スタブが 2 秒眠り始めた後）になるまで待つ。
     await waitForStage(started.body.jobId, 'calling')
 
     // 再提案が終わる前に、元マークを承認してしまう。
-    const approved = await post('/api/decisions', { run: RUN_KEY, phase: 2, mark, action: 'approve' })
+    const approved = await post('/api/decisions', {
+      run: RUN_KEY,
+      phase: 2,
+      mark,
+      action: 'approve',
+    })
     assert.equal(approved.status, 200, JSON.stringify(approved.body))
 
     const done = await waitForJob(started.body.jobId)
@@ -552,10 +557,7 @@ describe('reviewer API', { concurrency: 1 }, () => {
     // （apply の report にエラーは出ず、元マークは承認済みとして反映されたまま）。
     const state = await get(stateUrl(2))
     assert.deepEqual(state.body.report.errors, [])
-    assert.ok(
-      state.body.report.applied.includes(mark),
-      JSON.stringify(state.body.report.applied),
-    )
+    assert.ok(state.body.report.applied.includes(mark), JSON.stringify(state.body.report.applied))
     const newMark = state.body.marks.find(
       (m: { id: string }) => m.id === done.body.result.newMarkId,
     )

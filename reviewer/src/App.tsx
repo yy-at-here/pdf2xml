@@ -477,7 +477,7 @@ export function App() {
           <div className="card-body">
             <p className="reason">{loadError}</p>
             <p className="reason">
-              実行ディレクトリ（review/&lt;book&gt;/&lt;run&gt;）と REVIEW_ROOT を確認してください。
+              実行ディレクトリ（runs/&lt;book&gt;/&lt;run&gt;）と REVIEW_ROOT を確認してください。
             </p>
           </div>
         </div>

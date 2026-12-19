@@ -12,8 +12,9 @@ import sys
 import unittest
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-if os.path.join(REPO, "bin") not in sys.path:
-    sys.path.insert(0, os.path.join(REPO, "bin"))
+for _p in (os.path.join(REPO, "bin"), REPO):  # bin/ = CLI modules, REPO = review/ package
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 import review_apply  # noqa: E402  (bin/review_apply.py をモジュールとして読む)
 from review.apply import ApplyError  # noqa: E402

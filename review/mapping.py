@@ -4,7 +4,7 @@
 
 Python 3.8 / stdlib only. Does **not** import review/score.py: the only things needed here
 (measure count per part, <print new-system/new-page>, <measure width>) are read straight off
-the MusicXML with xml.etree.ElementTree, the same way bin/dump_mxl.py does it -- so this
+the MusicXML with xml.etree.ElementTree, the same way tools/dump_mxl.py does it -- so this
 module builds and is testable even before review/score.py exists.
 
 The core idea: an OMR "stack" (``review.omr.Stack``) already *is* the spec's "スタック"
@@ -78,7 +78,7 @@ def derive_xml_pages(measures):
     """Group a part's measures (as from XmlPartLayout.measures) into pages -> systems -> idxs.
 
     Returns a list of pages; each page is a list of systems; each system is a list of idx
-    (ints), in document order. Mirrors bin/dump_mxl.py's derive_page_system: idx 0 always
+    (ints), in document order. Mirrors tools/dump_mxl.py's derive_page_system: idx 0 always
     starts page 1 / system 1, a ``new-page`` measure starts a new page (and resets system to
     1), a ``new-system`` measure starts a new system within the current page.
     """

@@ -14,8 +14,9 @@ import unittest
 _TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
 _REPO_ROOT = os.path.dirname(os.path.dirname(_TESTS_DIR))
 _BIN_DIR = os.path.join(_REPO_ROOT, "bin")
-if _BIN_DIR not in sys.path:
-    sys.path.insert(0, _BIN_DIR)
+for _p in (_BIN_DIR, _REPO_ROOT):  # bin/ = CLI modules, repo root = review/ package
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 from review.omr import OmrBook  # noqa: E402
 from review.mapping import build_mapping, derive_xml_pages, read_musicxml_layout  # noqa: E402
@@ -64,7 +65,7 @@ class TestBuildMappingOnRealData(unittest.TestCase):
         # for an OLDER (unpatched) build. output-run3-p1-4 is the patched-build run and has
         # one fewer measure (the phantom measure from page 2 is gone) -- 65 measures/part,
         # 260 cells. See the final report for the cross-check against the .omr's own stack
-        # counts (13+18+17+17 == 65) and against bin/dump_mxl.py's page/system grouping.
+        # counts (13+18+17+17 == 65) and against tools/dump_mxl.py's page/system grouping.
         self.assertEqual(len(self.result.stacks), 65)
         self.assertEqual(self.result.cell_count, 260)
         for pid in self.result.part_ids:

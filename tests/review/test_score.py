@@ -15,8 +15,9 @@ import unittest
 import xml.etree.ElementTree as ET
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-if os.path.join(REPO, "bin") not in sys.path:
-    sys.path.insert(0, os.path.join(REPO, "bin"))
+for _p in (os.path.join(REPO, "bin"), REPO):  # bin/ = CLI modules, REPO = review/ package
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 from review.score import (                                            # noqa: E402
     Score, canonical_measure_xml, clef_string, format_pitch, key_alters,
@@ -200,7 +201,10 @@ class ScoreTest(unittest.TestCase):
                          {"status": "OK", "expected": "4", "actual": "4"})
 
     def test_fill_status_agrees_with_dump_mxl(self):
-        """拍の過不足の判定が bin/dump_mxl.py と一致すること（意味論の正本）。"""
+        """拍の過不足の判定が tools/dump_mxl.py と一致すること（意味論の正本）。"""
+        tools_dir = os.path.join(REPO, "tools")
+        if tools_dir not in sys.path:
+            sys.path.insert(0, tools_dir)
         import dump_mxl
         for pid in self.sc.part_ids:
             part = self.sc.part_element(pid)

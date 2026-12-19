@@ -27,12 +27,12 @@ npm run dev            # http://127.0.0.1:5180/
 
 ### 対象の実行ディレクトリ
 
-- 既定は `<repo>/review` 以下の `<book>/<run>`（`manifest.json` を持つディレクトリ）を全部列挙し、
+- 既定は `<repo>/runs` 以下の `<book>/<run>`（`manifest.json` を持つディレクトリ）を全部列挙し、
   ヘッダのセレクタで切り替える。
 - 別の場所を見せたいときは環境変数:
 
   ```sh
-  REVIEW_ROOT=/path/to/review npm run dev      # 相対パスはリポジトリルート基準
+  REVIEW_ROOT=/path/to/runs npm run dev      # 相対パスはリポジトリルート基準
   ```
 
 - 起動時の画面は URL クエリで指定できる（スクリーンショットや共有用。画面の操作でも書き戻る）:
@@ -41,10 +41,10 @@ npm run dev            # http://127.0.0.1:5180/
   /?run=korngold_quartet/p1-eval&phase=2&sel=p2-0001-P2-a1&focus=1
   ```
 
-- **計測用の `review/korngold_quartet/p1-eval` を直接汚さないこと。** 動作確認は作業コピーで行う:
+- **計測用の `runs/korngold_quartet/p1-eval` を直接汚さないこと。** 動作確認は作業コピーで行う:
 
   ```sh
-  cp -R review/korngold_quartet/p1-eval review/korngold_quartet/p1-eval-ui   # crops はリンクのまま
+  cp -R runs/korngold_quartet/p1-eval runs/korngold_quartet/p1-eval-ui   # crops はリンクのまま
   ```
 
   `python3` は `REVIEW_PYTHON` で差し替えられる。
@@ -92,7 +92,7 @@ npm run dev            # http://127.0.0.1:5180/
 
 ## API
 
-すべて localhost のみ。`run` は `<book>/<run>` の形だけを受け付け、`..`・絶対パス・review ルート外は 400。
+すべて localhost のみ。`run` は `<book>/<run>` の形だけを受け付け、`..`・絶対パス・runs ルート外は 400。
 
 | メソッド | パス | 返すもの |
 |---|---|---|
@@ -114,7 +114,7 @@ apply・preview・export は実行ディレクトリ単位で直列化してあ�
 apply/preview/export とは競合しない。repropose 同士は追記が競合するので直列のまま）ので、
 1 回 5〜6 分かかる repropose の実行中でも、同じ実行ディレクトリへの承認・拒否・プレビュー取得は
 待たされない。`marks.json` への書き込みは常に一時ファイル + `os.replace` の原子的な置き換え
-（`bin/review/ai.py` の `_write_json_atomic` / `bin/review/checks.py` の `write_rule_marks`）
+（`review/ai.py` の `_write_json_atomic` / `review/checks.py` の `write_rule_marks`）
 なので、apply 側が読んでいる最中に repropose が書き換えても壊れた内容を読むことはない。
 サーバ終了時（dev サーバの close）には実行中の repropose の子プロセスを止める。
 
@@ -127,7 +127,7 @@ npm run check          # biome check --write（整形 + import 整列）
 npm test               # サーバ API の結合テスト（node:test。実データの一時コピーを作って叩く）
 ```
 
-テストは `review/korngold_quartet/p1-eval` を `os.tmpdir()` にコピーし（`crops` は元の実体への
+テストは `runs/korngold_quartet/p1-eval` を `os.tmpdir()` にコピーし（`crops` は元の実体への
 シンボリックリンクに張り直す）、`REVIEW_ROOT` をそこに向けて実際の Vite dev サーバを立てる。
 リポジトリのデータは書き換えない。repropose のテストは `claude` の実行ファイルをスタブ
 （プロンプトから idx/part/現状のイベント列を読み取って差分のある提案を組み立てて返す Python
@@ -147,7 +147,7 @@ headless Chrome は CDP（`Page.captureScreenshot`）で操作する（`--screen
 ことがある）。ヒント欄は React の controlled input なので、値を入れるときは
 `Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set` 経由で `value` を
 設定してから `input` イベントを発火させる（`el.value = ...` だけでは React の onChange が発火
-しない）。**計測用の `review/korngold_quartet/p1-eval`・`p1-4`・`p1-eval-ui` には書き込まないこと**
+しない）。**計測用の `runs/korngold_quartet/p1-eval`・`p1-4`・`p1-eval-ui` には書き込まないこと**
 （`crops` を p1-4 に symlink すると、ヒント切り抜きの生成キャッシュ（gitignore 済み）が
 p1-4 側に増えることがある。原本の PDF 由来データではなく機械的に作り直せるので実害はないが、
 避けたい場合は `crops` を丸ごと複製するか、対象の run に既にキャッシュ済みの idx だけを使う）。

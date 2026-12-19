@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""review_prepare.py -- build review/<book>/<run>/{manifest.json,cells.json,crops/,phase1/}.
+"""review_prepare.py -- build runs/<book>/<run>/{manifest.json,cells.json,crops/,phase1/}.
 
 Python 3.8 / stdlib only (PIL-free; image work is delegated to ImageMagick `magick`, see
-bin/review/crops.py). Implements M0-A of docs/specs/review-tool.md: reads an Audiveris .omr
-project (bin/review/omr.py), matches its stacks to MusicXML measure idx
-(bin/review/mapping.py), crops cell/stack/system/page images (bin/review/crops.py), and
+review/crops.py). Implements M0-A of docs/specs/review-tool.md: reads an Audiveris .omr
+project (review/omr.py), matches its stacks to MusicXML measure idx
+(review/mapping.py), crops cell/stack/system/page images (review/crops.py), and
 writes manifest.json + cells.json (schema: docs/specs/review-data-cells.md). If
-bin/review/score.py is importable, also enriches every cell with its CellContent/hash/fill
-status and runs the phase-1 rule checks (bin/review/checks.py) into phase1/marks.json.
+review/score.py is importable, also enriches every cell with its CellContent/hash/fill
+status and runs the phase-1 rule checks (review/checks.py) into phase1/marks.json.
 
 Usage::
 
     python3 bin/review_prepare.py \\
         --omr output-run3-p1-4/korngold_quartet.omr \\
         --musicxml output-run3-p1-4/korngold_quartet.musicxml \\
-        --out review/korngold_quartet/p1-4 \\
+        --out runs/korngold_quartet/p1-4 \\
         [--sheets 1-4] [--force]
 
 Re-running with the same inputs overwrites manifest.json/cells.json/phase1/marks.json with
@@ -31,8 +31,8 @@ import sys
 
 _BIN_DIR = os.path.dirname(os.path.abspath(__file__))
 _REPO_ROOT = os.path.dirname(_BIN_DIR)
-if _BIN_DIR not in sys.path:
-    sys.path.insert(0, _BIN_DIR)
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)  # the review/ package lives at the repo root
 
 from review import crops  # noqa: E402
 from review.mapping import build_mapping, read_musicxml_layout  # noqa: E402
@@ -52,7 +52,7 @@ except ImportError:
 TOOL_VERSION = "0.1"
 
 # MusicXML <part-name> is "Voice" for all 4 parts in this OMR output -- not useful for a UI.
-# Use the same fixed display names bin/dump_mxl.py already established for this project.
+# Use the same fixed display names tools/dump_mxl.py already established for this project.
 PART_NAMES = {"P1": "Violin 1", "P2": "Violin 2", "P3": "Viola", "P4": "Cello"}
 
 
@@ -166,7 +166,7 @@ def build_cells_and_stacks(book, mapping_result, score, xml_layouts, out_dir):
 
 
 def build_manifest(book, mapping_result, sheet_numbers, omr_path, mxl_path,
-                    system_bbox_cache, generated_at):
+                    system_bbox_cache, generated_at, out_dir):
     part_ids = mapping_result.part_ids
 
     sheets = []
@@ -199,14 +199,16 @@ def build_manifest(book, mapping_result, sheet_numbers, omr_path, mxl_path,
         "version": 1,
         "generatedAt": generated_at,
         "tool": {"name": "review_prepare.py", "version": TOOL_VERSION},
-        # NOTE: source.omr / source.musicxml are bare repo-root-relative path STRINGS, not
-        # {path,sha256} objects -- bin/review/apply.py's resolve_source() reads
-        # manifest['source']['musicxml'] directly as a path (os.path.isabs(rel), os.path.join
-        # (root, rel)), so this shape is load-bearing. The sha256es (for detecting that the
-        # underlying files changed) live under the sibling *Sha256 keys instead.
+        # NOTE: source.omr / source.musicxml are bare path STRINGS relative to the run
+        # directory (out_dir), not {path,sha256} objects -- review/apply.py's
+        # resolve_manifest_path() reads them directly as paths, so this shape is
+        # load-bearing. Older manifests hold repo-root-relative paths; the resolver tries
+        # the run directory first and then falls back to the repo root / cwd, so both work.
+        # The sha256es (for detecting that the underlying files changed) live under the
+        # sibling *Sha256 keys instead.
         "source": {
-            "omr": os.path.relpath(omr_path, _REPO_ROOT).replace(os.sep, "/"),
-            "musicxml": os.path.relpath(mxl_path, _REPO_ROOT).replace(os.sep, "/"),
+            "omr": os.path.relpath(omr_path, out_dir).replace(os.sep, "/"),
+            "musicxml": os.path.relpath(mxl_path, out_dir).replace(os.sep, "/"),
             "omrSha256": sha256_file(omr_path),
             "musicxmlSha256": sha256_file(mxl_path),
         },
@@ -223,7 +225,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--omr", required=True, help="path to the .omr project (zip)")
     ap.add_argument("--musicxml", required=True, help="path to the (uncompressed) .musicxml")
-    ap.add_argument("--out", required=True, help="output run directory, e.g. review/book/run")
+    ap.add_argument("--out", required=True, help="output run directory, e.g. runs/book/run")
     ap.add_argument("--sheets", default=None,
                      help="sheet range/list, e.g. '1-4' (default: every sheet in the .omr)")
     ap.add_argument("--force", action="store_true", help="regenerate crops that already exist")
@@ -273,7 +275,7 @@ def main(argv=None):
         book, mapping_result, score, xml_layouts, out_dir)
     generated_at = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
     manifest = build_manifest(book, mapping_result, sheet_numbers, omr_path, mxl_path,
-                               system_bbox_cache, generated_at)
+                               system_bbox_cache, generated_at, out_dir)
 
     cells_doc = {"cells": cells, "stacks": stacks_json}
     if score is None:

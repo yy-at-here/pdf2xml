@@ -5,9 +5,9 @@
 実装できる粒度まで書き下したもの。切り抜き・座標・機械チェック側は
 [`review-data-cells.md`](review-data-cells.md)（A パート）。
 
-実装: `bin/review/score.py`（楽譜モデル）、`bin/review/convert.py`（変換器）、
-`bin/review/apply.py`（適用エンジン）、`bin/review/excerpt.py`（抜粋）、
-`bin/review/repitch.py`（音高の付け替え → §12）、`bin/review_apply.py`（CLI）。
+実装: `review/score.py`（楽譜モデル）、`review/convert.py`（変換器）、
+`review/apply.py`（適用エンジン）、`review/excerpt.py`（抜粋）、
+`review/repitch.py`（音高の付け替え → §12）、`bin/review_apply.py`（CLI）。
 Python 3.8・stdlib のみ。
 テスト: `tests/review/test_score.py` `test_convert.py` `test_apply.py` `test_excerpt.py`
 `test_repitch.py`。
@@ -23,11 +23,12 @@ python3 -m unittest discover -s tests/review -p "test_*.py"
 - **idx** = パート内の小節の文書順 index（0 始まり）。`<measure number>` は重複しうるので識別に使わない。
 - **セル** = `(パート id, idx)`。文字列表現は `"P3:7"`。
 - **ベース** = そのフェーズの入力 XML。**apply はベースを書き換えない純関数**。
-- フェーズ 1 のベース = `manifest['source']['musicxml']`（リポジトリルートからの相対パス）。
+- フェーズ 1 のベース = `manifest['source']['musicxml']`（実行ディレクトリからの相対パス。古い manifest は
+  リポジトリルートからの相対パス。解決規則は [review-data-cells.md](review-data-cells.md) の manifest.json の節）。
   フェーズ 2 のベース = `<run>/phase2/base.musicxml`。
 
 ```
-review/<book>/<run>/
+runs/<book>/<run>/
   manifest.json
   cells.json
   crops/
@@ -80,7 +81,7 @@ review/<book>/<run>/
 | `hidden` | true | `print-object="no"` |
 
 - 1 イベント = 1 つの「発音の束」。`<chord/>` の音符は親イベントの `pitches` に merge される
-  （`bin/dump_mxl.py` の display line と同じ扱い）。
+  （`tools/dump_mxl.py` の display line と同じ扱い）。
 - `onset` は「小節頭で 0 に戻るカーソル」で測る。カーソルは非和音・非装飾の音符/休符で進み、
   `<backup>` / `<forward>` で直接動き、`<chord/>` と `<grace/>` では動かない。
 - イベント列は `onset` 昇順（同値なら文書順）。
@@ -388,7 +389,7 @@ tree, report = freeze(run_dir)          # <run>/phase2/base.musicxml を書く
 
 ## 7. 拍の過不足（`fill_status`）
 
-`Score.fill_status(part_id, idx)` は `bin/dump_mxl.py` と同じ判定
+`Score.fill_status(part_id, idx)` は `tools/dump_mxl.py` と同じ判定
 （`tests/review/test_score.py` が全セルで一致を確認している）。
 
 ```python
@@ -473,7 +474,7 @@ python3 bin/review_apply.py cell    --xml FILE --part P3 --idx 7
 
 ## 11. 書き出し（M3: `manual-todo.md` / `report.json` / `report.md`）
 
-実装 `bin/review/report.py`（読むだけ）、CLI `bin/review_export.py`。仕様は上位仕様
+実装 `review/report.py`（読むだけ）、CLI `bin/review_export.py`。仕様は上位仕様
 [review-tool.md](review-tool.md) §8（M3）。
 
 ```
@@ -489,7 +490,7 @@ python3 bin/review_export.py --run <dir> [--out-dir <dir>]
 ```jsonc
 {
   "generatedAt": "2026-09-20T10:00:00Z",
-  "run": "review/korngold_quartet/p1-4",
+  "run": "runs/korngold_quartet/p1-4",
   "markCount": 153,
   "totals": {"count": 153, "approved": 5, "rejected": 0, "manual": 0, "pending": 148},
   "approvalRate": 1.0,                    // 承認 / (承認+拒否+要手修正)。分母 0 なら null
@@ -546,7 +547,7 @@ phase1/phase2 のマークのうち、次の 3 種類をページ→段→小節
 
 ## 12. 音高の付け替え（repitch）
 
-実装 `bin/review/repitch.py`、テスト `tests/review/test_repitch.py`。
+実装 `review/repitch.py`、テスト `tests/review/test_repitch.py`。
 上位仕様 [review-tool.md](review-tool.md) §8「M1 の残課題」の
 「音部記号・調号の修正は、五線上の位置を保ったまま音高を付け替える決定的な変換が必要」がこれ。
 

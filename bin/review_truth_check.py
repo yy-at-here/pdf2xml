@@ -3,7 +3,7 @@
 
     python3 bin/review_truth_check.py \
         --xml output-run3-p1-4/korngold_quartet.musicxml \
-        --truth review/korngold_quartet/p1-4/truth/page-1.json
+        --truth runs/korngold_quartet/p1-4/truth/page-1.json
 
 検査項目:
   (i)   CellContent として妥当か（convert.build_measure で小節が作れ、作った小節から
@@ -25,9 +25,9 @@ import os
 import sys
 from fractions import Fraction
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-if HERE not in sys.path:
-    sys.path.insert(0, HERE)
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if REPO_ROOT not in sys.path:
+    sys.path.insert(0, REPO_ROOT)  # the review/ package lives at the repo root
 
 from review import convert  # noqa: E402
 from review.score import Score, parse_frac, voice_sort_key  # noqa: E402

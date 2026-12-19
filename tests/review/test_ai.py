@@ -18,13 +18,14 @@ import tempfile
 import unittest
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-if os.path.join(REPO, "bin") not in sys.path:
-    sys.path.insert(0, os.path.join(REPO, "bin"))
+for _p in (os.path.join(REPO, "bin"), REPO):  # bin/ = CLI modules, REPO = review/ package
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 from review import ai as ai_mod                                        # noqa: E402
 from review import evtext                                              # noqa: E402
 
-RUN_DIR_SRC = os.path.join(REPO, "review", "korngold_quartet", "p1-4")
+RUN_DIR_SRC = os.path.join(REPO, "runs", "korngold_quartet", "p1-4")
 HAS_DATA = os.path.exists(os.path.join(RUN_DIR_SRC, "cells.json")) and \
     os.path.exists(os.path.join(RUN_DIR_SRC, "manifest.json")) and \
     os.path.exists(os.path.join(RUN_DIR_SRC, "crops", "ai"))
@@ -252,7 +253,7 @@ class ValidateTest(unittest.TestCase):
 
 @unittest.skipUnless(HAS_DATA and HAS_MAGICK, SKIP_DATA)
 class RunStackTest(unittest.TestCase):
-    """review/korngold_quartet/p1-4 を使うが、書き込みは一時コピーの run ディレクトリに
+    """runs/korngold_quartet/p1-4 を使うが、書き込みは一時コピーの run ディレクトリに
     対して行う（本番の phase2/marks.json には一切触れない）。"""
 
     def setUp(self):

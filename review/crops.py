@@ -3,7 +3,7 @@
 """review/crops.py -- crop cell/stack/system/page images out of a sheet's BINARY.png.
 
 Python 3.8 / stdlib for all geometry; shells out to ImageMagick ``magick`` (see
-bin/crop_systems.py for the precedent) for the actual pixel work. No PIL.
+tools/crop_systems.py for the precedent) for the actual pixel work. No PIL.
 
 Two output trees per run (review-tool.md §6, §4.1):
 
@@ -33,6 +33,7 @@ Usage (library only -- no CLI; called from bin/review_prepare.py)::
 """
 
 import os
+import shutil
 import subprocess
 import time
 
@@ -151,7 +152,9 @@ def _page_path(sheet, ui_dir):
     return os.path.join(ui_dir, "page-%d.webp" % sheet)
 
 
-MAGICK_BIN = "/usr/local/bin/magick"
+#: ImageMagick 7 の ``magick``。``REVIEW_MAGICK_BIN`` > PATH 上の ``magick`` > /usr/local/bin/magick。
+MAGICK_BIN = (os.environ.get("REVIEW_MAGICK_BIN") or shutil.which("magick")
+              or "/usr/local/bin/magick")
 
 
 def generate_crops(omr_book, mapping_result, out_dir, force=False, magick_bin=MAGICK_BIN):

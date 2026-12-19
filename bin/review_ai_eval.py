@@ -18,7 +18,7 @@ Python 3.8 / stdlib のみ。``review_ai.py run --tag NAME``（または ``resyn
 
 Usage::
 
-    python3 bin/review_ai_eval.py --run review/korngold_quartet/p1-4 \\
+    python3 bin/review_ai_eval.py --run runs/korngold_quartet/p1-4 \\
         --tag smoke --truth path/to/truth.json [--phase 1|2] [--idx 0-12] [--out eval.json]
 
 **出力**: 巨大な詳細 JSON（セルごとの全フィールド）は stdout には出さず、
@@ -37,7 +37,7 @@ import json
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # repo root -> review/
 
 from review import ai as ai_mod                                        # noqa: E402
 from review import ai_structure as struct_mod                          # noqa: E402

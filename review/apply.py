@@ -20,7 +20,7 @@ Python 3.8 / stdlib のみ。仕様 §5 と docs/specs/review-data-marks.md。
 
 使い方::
 
-    import sys; sys.path.insert(0, '<repo>/bin')
+    import sys; sys.path.insert(0, '<repo>')
     from review.apply import apply, apply_run, freeze
     tree, report = apply('base.musicxml', marks, decisions)
 """
@@ -41,7 +41,8 @@ from .score import (
     serialize_tree, state_diff_fields, write_tree_atomic,
 )
 
-REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+#: review/ パッケージの 1 つ上 = リポジトリルート（古い manifest の source.* はここ基準）
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 #: 決定ログの action -> マークの状態
 ACTION_STATE = {
@@ -122,25 +123,44 @@ def load_manifest(run_dir):
         return json.load(f)
 
 
-def resolve_source(manifest, run_dir):
-    """``manifest['source']['musicxml']``（リポジトリルートからの相対パス）を解決する。"""
-    rel = (manifest.get("source") or {}).get("musicxml")
+def resolve_manifest_path(rel, run_dir):
+    """manifest の ``source.*`` のパス文字列を実在するファイルの絶対パスに解決する。
+
+    見つからなければ ``None``。探す順:
+
+    1. 絶対パスならそのまま
+    2. 実行ディレクトリ基準（``review_prepare.py`` が今書く形。例 ``../../../output/x.musicxml``）
+    3. リポジトリルート基準（旧形式の manifest。例 ``output-run3-p1-4/x.musicxml``）
+    4. カレントディレクトリ基準
+    5. 実行ディレクトリの祖先（``runs/<book>/<run>/`` の外にリポジトリルートがある旧形式）
+    """
     if not rel:
-        raise ApplyError("manifest に source.musicxml がありません")
-    if os.path.isabs(rel) and os.path.exists(rel):
-        return rel
-    for root in (REPO_ROOT, os.getcwd(), run_dir):
-        cand = os.path.join(root, rel)
+        return None
+    if os.path.isabs(rel):
+        return rel if os.path.exists(rel) else None
+    for root in (run_dir, REPO_ROOT, os.getcwd()):
+        cand = os.path.normpath(os.path.join(os.path.abspath(root), rel))
         if os.path.exists(cand):
             return cand
-    # 実行ディレクトリの祖先も見る（review/<book>/<run>/ の外にリポジトリルートがある）
     cur = os.path.abspath(run_dir)
     for _ in range(6):
         cur = os.path.dirname(cur)
-        cand = os.path.join(cur, rel)
+        cand = os.path.normpath(os.path.join(cur, rel))
         if os.path.exists(cand):
             return cand
-    raise ApplyError("MusicXML が見つかりません: %s" % rel)
+    return None
+
+
+def resolve_source(manifest, run_dir, key="musicxml"):
+    """``manifest['source'][key]``（``musicxml`` / ``omr``）を解決する（:func:`resolve_manifest_path`）。"""
+    rel = (manifest.get("source") or {}).get(key)
+    if not rel:
+        raise ApplyError("manifest に source.%s がありません" % key)
+    path = resolve_manifest_path(rel, run_dir)
+    if path is None:
+        what = "MusicXML" if key == "musicxml" else key
+        raise ApplyError("%s が見つかりません: %s" % (what, rel))
+    return path
 
 
 def manifest_part_names(manifest):

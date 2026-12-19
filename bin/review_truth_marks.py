@@ -26,8 +26,8 @@ Usage::
 
     python3 bin/review_truth_marks.py \\
         --xml output-run3-p1-4/korngold_quartet.musicxml \\
-        --truth review/korngold_quartet/p1-4/truth/page-1.json \\
-        --out review/korngold_quartet/p1-eval/phase1/marks.json \\
+        --truth runs/korngold_quartet/p1-4/truth/page-1.json \\
+        --out runs/korngold_quartet/p1-eval/phase1/marks.json \\
         [--idx 0-12] [--repitch]
 
 marks.json は ``{"version":1,"phase":"structure","marks":[...]}``（review/checks.py /
@@ -41,9 +41,9 @@ import json
 import os
 import sys
 
-_BIN_DIR = os.path.dirname(os.path.abspath(__file__))
-if _BIN_DIR not in sys.path:
-    sys.path.insert(0, _BIN_DIR)
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)  # the review/ package lives at the repo root
 
 from review.repitch import reclef_cell  # noqa: E402
 from review.score import Score  # noqa: E402

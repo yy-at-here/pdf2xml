@@ -7,8 +7,8 @@ Python 3.8 / stdlib only.
 
 Usage::
 
-    python3 bin/review_check.py --run review/korngold_quartet/p1-4 --phase 1
-    python3 bin/review_check.py --run review/korngold_quartet/p1-4 --phase 2 [--xml PATH]
+    python3 bin/review_check.py --run runs/korngold_quartet/p1-4 --phase 1
+    python3 bin/review_check.py --run runs/korngold_quartet/p1-4 --phase 2 [--xml PATH]
 
 ``--run`` is a directory already built by bin/review_prepare.py (must contain manifest.json).
 The .omr path and sheet range are always taken from manifest.json -- the OMR-derived
@@ -32,9 +32,10 @@ import sys
 
 _BIN_DIR = os.path.dirname(os.path.abspath(__file__))
 _REPO_ROOT = os.path.dirname(_BIN_DIR)
-if _BIN_DIR not in sys.path:
-    sys.path.insert(0, _BIN_DIR)
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)  # the review/ package lives at the repo root
 
+from review.apply import ApplyError, resolve_source  # noqa: E402
 from review.checks import (explained_idxs, load_marks, phase1_checks,  # noqa: E402
                             phase2_checks, write_rule_marks)
 from review.mapping import build_mapping  # noqa: E402
@@ -59,9 +60,15 @@ def main(argv=None):
     with open(manifest_path, "r", encoding="utf-8") as f:
         manifest = json.load(f)
 
-    omr_path = os.path.join(_REPO_ROOT, manifest["source"]["omr"])
-    default_xml = os.path.join(_REPO_ROOT, manifest["source"]["musicxml"])
-    xml_path = os.path.abspath(args.xml) if args.xml else default_xml
+    # source.* is run-dir-relative (new manifests) or repo-root-relative (older ones);
+    # resolve_source() tries both.
+    try:
+        omr_path = resolve_source(manifest, run_dir, "omr")
+        xml_path = (os.path.abspath(args.xml) if args.xml
+                    else resolve_source(manifest, run_dir, "musicxml"))
+    except ApplyError as e:
+        print("error: %s" % e, file=sys.stderr)
+        return 2
     sheet_numbers = [s["sheet"] for s in manifest["sheets"]]
 
     print("loading .omr (%s, sheets %s) ..." % (omr_path, sheet_numbers))

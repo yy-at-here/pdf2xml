@@ -268,7 +268,7 @@ export type ReportBucket = {
 
 export type ReportNote = { phase: number; mark: string; action: string; note: string; ts: string }
 
-/** `bin/review/report.py` の `report.json`（docs/specs/review-data-marks.md §11.1）。 */
+/** `review/report.py` の `report.json`（docs/specs/review-data-marks.md §11.1）。 */
 export type ReportJson = {
   generatedAt: string
   run: string

@@ -7,7 +7,7 @@ import { foldDecisions, invalidateApplied, loadDecisions } from './state'
 const PYTHON = process.env.REVIEW_PYTHON || 'python3'
 const REVIEW_AI_CLI = join(REPO_ROOT, 'bin', 'review_ai.py')
 
-// bin/review/ai.py の DEFAULT_TIMEOUT_SEC（既定 600 秒）に、プロセス起動やパースの
+// review/ai.py の DEFAULT_TIMEOUT_SEC（既定 600 秒）に、プロセス起動やパースの
 // 余裕を足しただけ。Python 側が自前でタイムアウトするので、ここで先に kill することは
 // 通常ない（万一 Python 側が固まった場合の保険）。
 const HARD_KILL_MS = 11 * 60 * 1000

@@ -20,8 +20,9 @@ import xml.etree.ElementTree as ET
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 BIN = os.path.join(REPO, "bin")
-if BIN not in sys.path:
-    sys.path.insert(0, BIN)
+for _p in (BIN, REPO):  # bin/ = CLI modules, REPO = review/ package
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 from review import ai as ai_mod                                        # noqa: E402
 from review.score import Score, write_tree_atomic                      # noqa: E402

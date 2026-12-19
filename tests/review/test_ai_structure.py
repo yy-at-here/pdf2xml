@@ -7,7 +7,7 @@
 実行: python3 -m unittest discover -s tests/review -p "test_*.py"
 
 ``claude`` の実呼び出しはしない。``tests/review/test_ai.py`` と同じスタブ実行ファイル
-（``REVIEW_CLAUDE_BIN``）を使う。実データ ``review/korngold_quartet/p1-4`` を一時コピーに
+（``REVIEW_CLAUDE_BIN``）を使う。実データ ``runs/korngold_quartet/p1-4`` を一時コピーに
 複製し、書き込みは一時コピー側だけに対して行う（本番の phase1/marks.json には一切触れない）。
 """
 
@@ -21,13 +21,14 @@ import tempfile
 import unittest
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-if os.path.join(REPO, "bin") not in sys.path:
-    sys.path.insert(0, os.path.join(REPO, "bin"))
+for _p in (os.path.join(REPO, "bin"), REPO):  # bin/ = CLI modules, REPO = review/ package
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 from review import ai_structure as struct_mod                          # noqa: E402
 import review_ai_eval as eval_mod                                      # noqa: E402
 
-RUN_DIR_SRC = os.path.join(REPO, "review", "korngold_quartet", "p1-4")
+RUN_DIR_SRC = os.path.join(REPO, "runs", "korngold_quartet", "p1-4")
 HAS_DATA = os.path.exists(os.path.join(RUN_DIR_SRC, "cells.json")) and \
     os.path.exists(os.path.join(RUN_DIR_SRC, "manifest.json")) and \
     os.path.exists(os.path.join(RUN_DIR_SRC, "crops", "ai"))
@@ -192,7 +193,7 @@ class ValidateStructureResultTest(unittest.TestCase):
 
 @unittest.skipUnless(HAS_DATA and HAS_MAGICK, SKIP_DATA)
 class RunSystemTest(unittest.TestCase):
-    """review/korngold_quartet/p1-4 の一時コピーに対して実行する
+    """runs/korngold_quartet/p1-4 の一時コピーに対して実行する
     （本番の phase1/marks.json・phase1/ai-runs/ には一切触れない）。"""
 
     def setUp(self):

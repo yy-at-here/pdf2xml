@@ -2,11 +2,11 @@
 # -*- coding: utf-8 -*-
 """review/guides.py -- 音名の目盛り付き切り抜きを生成する（review-tool.md §6）。
 
-Python 3.8 / stdlib のみ。画素の加工は ``/usr/local/bin/magick``（ImageMagick）に委譲する
-（PIL は使わない。``bin/review/crops.py`` と同じ流儀）。
+Python 3.8 / stdlib のみ。画素の加工は ImageMagick の ``magick``（``REVIEW_MAGICK_BIN`` > PATH）に委譲する
+（PIL は使わない。``review/crops.py`` と同じ流儀）。
 
 ``cells.json`` の ``staffLines``（そのセルの x 範囲での 5 本の五線の y、線形補間済み）から
-五線の線・間の位置（+ 加線 上下 3 本分、``bin/review/crops.py`` のセル切り抜きの縦マージンが
+五線の線・間の位置（+ 加線 上下 3 本分、``review/crops.py`` のセル切り抜きの縦マージンが
 ちょうど 3 interline なので、その範囲と過不足なく一致する）を求め、呼び出し側が渡す
 ``Score``（ベース XML）から読んだそのセルの音部記号（小節頭の有効 clef と
 ``midAttributes``）で音名を計算し、既存の ``crops/ai/cell-{idx:04d}-{part}.png`` の左に
@@ -21,7 +21,7 @@ Python 3.8 / stdlib のみ。画素の加工は ``/usr/local/bin/magick``（Imag
 
     from review.guides import render_cell_guides, render_run_guides
     from review.score import Score
-    score = Score.load('review/korngold_quartet/p1-4/phase2/base.musicxml')
+    score = Score.load('runs/korngold_quartet/p1-4/phase2/base.musicxml')
     render_cell_guides(run_dir, manifest, cells_doc, score, idx=7, part_id='P3')
     render_run_guides(run_dir, idx_list=[5, 7, 8])  # xml_path 省略時は base_path_for(run_dir, 2)
 """
@@ -29,13 +29,15 @@ Python 3.8 / stdlib のみ。画素の加工は ``/usr/local/bin/magick``（Imag
 import json
 import os
 import re
+import shutil
 import subprocess
 
 from .apply import base_path_for
 from .crops import CELL_X_MARGIN_IL, CELL_Y_MARGIN_IL, clip_bbox
 from .score import Score
 
-MAGICK_BIN = os.environ.get("REVIEW_MAGICK_BIN", "/usr/local/bin/magick")
+MAGICK_BIN = (os.environ.get("REVIEW_MAGICK_BIN") or shutil.which("magick")
+              or "/usr/local/bin/magick")
 
 #: 五線の位置グリッド（line1=0 を基準に半間隔単位）。-6..14 が
 #: ちょうど crops.py のセル切り抜きの縦マージン（3 interline = 加線 3 本分）と一致する。
@@ -115,7 +117,7 @@ def cell_crop_geometry(cell, page_w, page_h):
     **同じ** bbox（クリップ済み x,y,w,h）と、五線位置グリッドの各位置の
     局所（クロップ内）y 座標を返す。
 
-    ``bin/review/crops.py`` の ``cell_bbox`` と同じ式・同じマージン定数を使うので、
+    ``review/crops.py`` の ``cell_bbox`` と同じ式・同じマージン定数を使うので、
     既存の切り抜き画像とピクセル単位で一致する（``il`` は ``bbox.h / 4.0`` -- これは
     ``omr.PartStaff.interline`` の定義そのもの）。
     """
@@ -287,7 +289,7 @@ def resolve_xml_path(run_dir, xml_path=None):
     ``xml_path`` を渡せばそのまま使う（他の CLI の ``--xml`` と同じ、cwd 相対の
     ふつうのパス文字列）。省略時は ``review.apply.base_path_for(run_dir, 2)`` と
     同じ規則——``<run>/phase2/base.musicxml`` があればそれ、無ければ
-    ``manifest['source']['musicxml']``（`bin/review/ai.py` の ``AiContext._resolve_xml``
+    ``manifest['source']['musicxml']``（`review/ai.py` の ``AiContext._resolve_xml``
     や `bin/review_ai.py run` のベース選択と同じもの）。
     """
     if xml_path:

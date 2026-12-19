@@ -8,12 +8,12 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 export const REPO_ROOT = resolve(HERE, '..', '..')
 
 /**
- * レビュー実行ディレクトリの置き場。既定は `<repo>/review`。
+ * レビュー実行ディレクトリの置き場。既定は `<repo>/runs`。
  * 環境変数 `REVIEW_ROOT` で差し替えられる（相対パスはリポジトリルート基準）。
  */
 export function reviewRoot(env: NodeJS.ProcessEnv = process.env): string {
   const raw = env.REVIEW_ROOT
-  if (!raw) return join(REPO_ROOT, 'review')
+  if (!raw) return join(REPO_ROOT, 'runs')
   return resolve(REPO_ROOT, raw)
 }
 
@@ -24,7 +24,7 @@ const RUN_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*\/[A-Za-z0-9][A-Za-z0-9._-]*$/
 /**
  * `run` クエリ（`<book>/<run>`）を実在するディレクトリに解決する。
  *
- * `..` と絶対パスは形の時点で弾き、さらに解決後のパスが review ルート直下 2 段に
+ * `..` と絶対パスは形の時点で弾き、さらに解決後のパスが runs ルート直下 2 段に
  * なっていることと manifest.json があることを確かめる（localhost 専用とはいえ、
  * 任意のファイルを読ませないため）。
  */

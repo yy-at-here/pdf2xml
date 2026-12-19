@@ -10,12 +10,13 @@ import sys
 import unittest
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-if os.path.join(REPO, "bin") not in sys.path:
-    sys.path.insert(0, os.path.join(REPO, "bin"))
+for _p in (os.path.join(REPO, "bin"), REPO):  # bin/ = CLI modules, REPO = review/ package
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 from review import evtext                                              # noqa: E402
 
-DATA = os.path.join(REPO, "review", "korngold_quartet", "p1-4", "cells.json")
+DATA = os.path.join(REPO, "runs", "korngold_quartet", "p1-4", "cells.json")
 HAS_DATA = os.path.exists(DATA)
 
 

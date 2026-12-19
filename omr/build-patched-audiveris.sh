@@ -2,8 +2,8 @@
 # Build Audiveris from source with the patches in patches/, and install the result
 # as a SEPARATE app bundle so the stock install stays untouched.
 #
-#   bin/build-patched-audiveris.sh
-#   APP=~/Applications/Audiveris-patched.app bin/pdf2musicxml.sh score.pdf out/
+#   omr/build-patched-audiveris.sh
+#   APP=~/Applications/Audiveris-patched.app omr/pdf2musicxml.sh score.pdf out/
 #
 # Why: stock Audiveris 5.11 drops a whole measure from the MusicXML whenever a
 # hairpin in it has no resolved time offset. See patches/ and the README.
@@ -17,7 +17,7 @@ TARGET="${TARGET:-$HOME/Applications/Audiveris-patched.app}"
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 command -v mise >/dev/null || { echo "mise is required (brew install mise)" >&2; exit 1; }
-[[ -d "$STOCK" ]] || { echo "Run bin/setup-audiveris.sh first — $STOCK is missing." >&2; exit 1; }
+[[ -d "$STOCK" ]] || { echo "Run omr/setup-audiveris.sh first — $STOCK is missing." >&2; exit 1; }
 
 echo "==> Installing JDK $JDK_VERSION"
 mise install "java@$JDK_VERSION"
@@ -54,4 +54,4 @@ ditto "$STOCK" "$TARGET"
 cp "$JAR" "$TARGET/Contents/app/audiveris.jar"
 
 "$TARGET/Contents/MacOS/Audiveris" -version 2>&1 | grep -E 'Version:|OCR Engine:'
-echo "Patched build ready. Use it with: APP=$TARGET bin/pdf2musicxml.sh ..."
+echo "Patched build ready. Use it with: APP=$TARGET omr/pdf2musicxml.sh ..."

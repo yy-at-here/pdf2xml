@@ -1,6 +1,6 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { dirname, extname, join } from 'node:path'
+import { dirname, extname, isAbsolute, join, resolve } from 'node:path'
 import type {
   ApplyReport,
   CellContent,
@@ -181,12 +181,17 @@ async function getSystem(res: ServerResponse, url: URL, c: Ctx): Promise<void> {
   sendJson(res, 200, body)
 }
 
-/** そのフェーズのベース XML（Python 側の base_path_for と同じ規則）。 */
+/**
+ * そのフェーズのベース XML（Python 側の base_path_for / resolve_manifest_path と同じ規則）。
+ * manifest の source.musicxml は実行ディレクトリ基準（新しい manifest）か
+ * リポジトリルート基準（古い manifest）なので、実行ディレクトリ → リポジトリルート → cwd の順に探す。
+ */
 function basePathFor(runDir: string, phase: Phase): string {
   if (phase === 2 && existsSync(phase2BasePath(runDir))) return phase2BasePath(runDir)
   const rel = loadManifest(runDir).source.musicxml
-  for (const root of [REPO_ROOT, runDir]) {
-    const candidate = join(root, rel)
+  if (isAbsolute(rel)) return rel
+  for (const root of [runDir, REPO_ROOT, process.cwd()]) {
+    const candidate = resolve(root, rel)
     if (existsSync(candidate)) return candidate
   }
   return rel

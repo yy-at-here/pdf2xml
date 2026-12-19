@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""tests/review/test_repitch.py -- bin/review/repitch.py（音高の決定的な付け替え）。
+"""tests/review/test_repitch.py -- review/repitch.py（音高の決定的な付け替え）。
 
 Run via: python3 -m unittest discover -s tests/review -p "test_*.py"
 
@@ -27,8 +27,9 @@ import unittest
 _TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
 _REPO_ROOT = os.path.dirname(os.path.dirname(_TESTS_DIR))
 _BIN_DIR = os.path.join(_REPO_ROOT, "bin")
-if _BIN_DIR not in sys.path:
-    sys.path.insert(0, _BIN_DIR)
+for _p in (_BIN_DIR, _REPO_ROOT):  # bin/ = CLI modules, repo root = review/ package
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 from review.repitch import (                                          # noqa: E402
     RepitchError, accidental_alter, diatonic_number, from_diatonic_number,
@@ -38,7 +39,7 @@ from review.repitch import (                                          # noqa: E4
 from review.score import Score                                        # noqa: E402
 
 MXL_PATH = os.path.join(_REPO_ROOT, "output-run3-p1-4", "korngold_quartet.musicxml")
-TRUTH_PATH = os.path.join(_REPO_ROOT, "review", "korngold_quartet", "p1-4",
+TRUTH_PATH = os.path.join(_REPO_ROOT, "runs", "korngold_quartet", "p1-4",
                           "truth", "page-1.json")
 HAS_REAL_DATA = os.path.exists(MXL_PATH) and os.path.exists(TRUTH_PATH)
 

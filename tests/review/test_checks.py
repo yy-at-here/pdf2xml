@@ -17,8 +17,9 @@ import unittest
 _TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
 _REPO_ROOT = os.path.dirname(os.path.dirname(_TESTS_DIR))
 _BIN_DIR = os.path.join(_REPO_ROOT, "bin")
-if _BIN_DIR not in sys.path:
-    sys.path.insert(0, _BIN_DIR)
+for _p in (_BIN_DIR, _REPO_ROOT):  # bin/ = CLI modules, repo root = review/ package
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 from review.omr import OmrBook  # noqa: E402
 from review.mapping import build_mapping  # noqa: E402
@@ -267,7 +268,7 @@ class TestMarksIO(unittest.TestCase):
             reloaded = checks.load_marks(path)
             self.assertEqual(len(reloaded), 2)
 
-            # on-disk shape must match bin/review/apply.py's convention (see
+            # on-disk shape must match review/apply.py's convention (see
             # tests/review/fixtures/marks-phase1.json): {"version","phase","marks"}, not a
             # bare list -- even though load_marks() also accepts a bare list for reading.
             with open(path, encoding="utf-8") as f:

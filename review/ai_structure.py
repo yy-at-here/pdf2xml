@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """review/ai_structure.py -- AI 校正レビュー（フェーズ 1・構造）の実行ハーネス。
 
-Python 3.8 / stdlib のみ。フェーズ 2（``bin/review/ai.py``）の仕組み（``claude -p`` の
+Python 3.8 / stdlib のみ。フェーズ 2（``review/ai.py``）の仕組み（``claude -p`` の
 起動・キャッシュ・検証と再試行・tag ごとの ``ai-runs/``）を流用する。**このモジュールは
 ``review.ai`` の部品を import して使うだけで、``review.ai`` 自体は変更しない**
 （``docs/specs/review-tool.md`` §6・§8「M1 の残課題」、``docs/specs/review-ai.md``）。
@@ -38,9 +38,9 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from fractions import Fraction
 
-_BIN_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if _BIN_DIR not in sys.path:
-    sys.path.insert(0, _BIN_DIR)
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
 
 from review import ai as ai_mod                                       # noqa: E402
 from review.apply import (                                            # noqa: E402

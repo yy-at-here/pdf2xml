@@ -4,8 +4,8 @@
 CellContent / marks.json / ハッシュの定義は [`review-data-marks.md`](review-data-marks.md)、
 cells.json / crops の定義は [`review-data-cells.md`](review-data-cells.md)。
 
-実装: `bin/review/ai.py`（中核）・`bin/review/evtext.py`（イベント列テキスト）・
-`bin/review/guides.py`（音名目盛り付き切り抜き）・`bin/review/prompts/*.md`（プロンプト）。
+実装: `review/ai.py`（中核）・`review/evtext.py`（イベント列テキスト）・
+`review/guides.py`（音名目盛り付き切り抜き）・`review/prompts/*.md`（プロンプト）。
 CLI: `bin/review_ai.py`（run / resynth / promote / guides）・`bin/review_ai_eval.py`（採点）。
 計測用ベースの準備には `bin/review_truth_marks.py`（正解データからフェーズ1マークを作る。§9）も使う。
 テスト: `tests/review/test_{evtext,guides,ai,ai_eval}.py`（`claude` の実呼び出しはしない。
@@ -17,9 +17,9 @@ python3 -m unittest discover -s tests/review -p "test_*.py"
 
 ---
 
-## 1. イベント列テキスト（`bin/review/evtext.py`）
+## 1. イベント列テキスト（`review/evtext.py`）
 
-`bin/dump_mxl.py` の `serialize_display_line` と同じ語彙（`v<voice> @<onset> <pitches>
+`tools/dump_mxl.py` の `serialize_display_line` と同じ語彙（`v<voice> @<onset> <pitches>
 <type>`）に揃えつつ、AI が書きやすいように音価（`dur`）を `type`/`dots`/連符から
 **復元可能な限り復元**する（`dump_mxl.py` の生ティック値 `d=...` の代わり）。
 
@@ -100,7 +100,7 @@ CAUTIONARY スタックや、idx が存在しない場合は `build_stack_unit` 
 だった（2026-09-19 発見・修正。§8）。
 
 `render_stack_prompt(unit, mode, part_names, prompt_version=DEFAULT_PROMPT_VERSION)`
-が `bin/review/prompts/notes-{verify,transcribe}-{v1,v2}.md` を `string.Template`
+が `review/prompts/notes-{verify,transcribe}-{v1,v2}.md` を `string.Template`
 （`$name` 置換。プロンプト本文が JSON の `{...}` を含むため `str.format` は使わない）
 で埋める。`twopass` は 1 パスめに `transcribe` テンプレートを使い、現状と食い違った
 セルだけ `notes-recheck-{v1,v2}.md`（目盛り付き拡大画像 + 両方の読み + 両方の
@@ -161,7 +161,7 @@ claude -p --output-format json --model <sonnet|opus> \
 署名の一部——値を変えて同じ idx を再実行すると再呼び出しになる）、
 `ai-runs/<tag>/meta.json` の `config.maxThinkingTokens`、各マークの
 `evidence.maxThinkingTokens`。**注意**: `MAX_THINKING_TOKENS` は `claude --help` には
-出てこない環境変数で、`bin/review/ai.py` 側のコメントにあるとおり `claude` バイナリの
+出てこない環境変数で、`review/ai.py` 側のコメントにあるとおり `claude` バイナリの
 静的な文字列解析で実在を確認しただけであり、実際に `-p` 実行で効果が出るかは
 （2026-09-19 時点では）実呼び出しで確認できていない。
 
@@ -379,10 +379,10 @@ stderr に 1 行出す。
 
 ---
 
-## 7. 目盛り付き切り抜き（`bin/review/guides.py`）
+## 7. 目盛り付き切り抜き（`review/guides.py`）
 
 `cells.json` の `bbox`（マージン無しの元セル矩形）と `staffLines` から、
-`bin/review/crops.py` の `cell_bbox` と**まったく同じ計算**（`il = bbox.h / 4.0`、
+`review/crops.py` の `cell_bbox` と**まったく同じ計算**（`il = bbox.h / 4.0`、
 マージン `CELL_X_MARGIN_IL`/`CELL_Y_MARGIN_IL`、`clip_bbox`）でクロップ枠を再現し、
 その枠内でのライン/スペースの局所 y 座標を出す。位置グリッドは line1（最下線）を 0、
 半間隔ごとに 1 ずつ増える整数（`POSITION_MIN=-6` 〜 `POSITION_MAX=14`）—— **crops.py の
@@ -414,13 +414,13 @@ stderr に 1 行出す。
 - 並列実行（`--jobs`）はスタック単位。`twopass` は現状シーケンシャル実行のみ
   （recheck の呼び出し数がスタックごとに可変なため、単純化のため直列にしてある）。
 - **修正済みバグ（2026-09-19 発見、同日修正）**: `render_cell_guides`/`render_run_guides`
-  （`bin/review/guides.py`）が音部記号ラベルの計算に使う音部記号を、渡された
+  （`review/guides.py`）が音部記号ラベルの計算に使う音部記号を、渡された
   `cells_doc`（`cells.json`）の `cells[key].content.attributes.clef` から取っていた。
   `cells.json` はその run の `prepare` 実行時点の（通常はフェーズ1確定前・
   `manifest['source']['musicxml']` の）内容で固定されており、`--xml`/`phase2/base.musicxml`
   を渡す経路が無かった（`bin/review_ai.py guides` にも `--xml` オプションが無かった）ため、
   フェーズ1でその小節の音部記号を修正した後に `guides` を（再）実行しても、目盛り画像の
-  ラベルは修正前の音部記号のまま生成されていた（`bin/review/ai.py` の
+  ラベルは修正前の音部記号のまま生成されていた（`review/ai.py` の
   `build_stack_unit` は常に `Score.cell_hash()`/`cell_content()`（＝base XML）から
   現状を取っていたので、プロンプト本文の attributes 表記自体は正しく、ズレていたのは
   目盛り画像のラベルだけだった）。検証: mvt1 p.1 の `P3:11` はフェーズ1確定後
@@ -435,7 +435,7 @@ stderr に 1 行出す。
   `review.apply.base_path_for(run_dir, 2)` と同じ規則: `phase2/base.musicxml` が
   あればそれ、無ければ manifest の `source.musicxml`）で `Score` を読んで全セル共通で
   使う。`bin/review_ai.py guides` に `--xml` を追加してこれを指定できるようにした。
-  `bin/review/ai.py` 側の呼び出し（`build_stack_unit`／twopass の recheck 用の
+  `review/ai.py` 側の呼び出し（`build_stack_unit`／twopass の recheck 用の
   その場生成）は、いずれも既に読み込み済みのハーネス自身の `ctx.sc`
   （同じベース XML から作った `Score`）を渡すよう更新した。
   さらに出力ファイル名を `cell-{idx:04d}-{part}-{clefタグ}.png`
@@ -451,7 +451,7 @@ stderr に 1 行出す。
   無視されることを確認）と `ResolveXmlPathTest`（`--xml` 解決規則）。
 
 - **修正済みバグ（2026-09-19 発見・修正）**: `--idx 0-...` を指定しても **idx 0 が
-  一度も AI に渡らない**。`build_stack_unit`（`bin/review/ai.py`）が
+  一度も AI に渡らない**。`build_stack_unit`（`review/ai.py`）が
   `stack.get("special")` の**真偽だけ**で「CAUTIONARY（段末の予告記号。小節では
   ない）だから飛ばす」判定をしていたため、`special="PICKUP"`（弱起）の idx も
   同じ扱いで skip されていた。この譜面は idx 0 が弱起（`.omr` の
@@ -474,9 +474,9 @@ stderr に 1 行出す。
 
 ## 9. 精度計測の手順（M1）
 
-本番のレビュー状態（`review/<book>/p1-4/` の `phase1`/`phase2/marks.json` や
+本番のレビュー状態（`runs/<book>/p1-4/` の `phase1`/`phase2/marks.json` や
 `ai-runs/`）を汚さずに M1 の計測を行うため、**計測専用の run ディレクトリ**を別に作る
-（例: `review/korngold_quartet/p1-eval/`）。正解データ（`truth/page-N.json`）がある
+（例: `runs/korngold_quartet/p1-eval/`）。正解データ（`truth/page-N.json`）がある
 ページに絞り、AI を全く使わずに「正解どおりに構造（フェーズ1）を確定したベース」を
 用意してからフェーズ2の計測に入る。
 
@@ -484,14 +484,12 @@ stderr に 1 行出す。
    コピー、`crops/` はその run の `crops/` へのシンボリックリンクにする——切り抜きは
    決定的に作れる生成物で大きいため、複製せず使い回す）。
    ```
-   mkdir -p review/<book>/<eval-run>/phase1
-   cp review/<book>/<base-run>/manifest.json review/<book>/<eval-run>/manifest.json
-   cp review/<book>/<base-run>/cells.json    review/<book>/<eval-run>/cells.json
-   ln -s ../<base-run>/crops review/<book>/<eval-run>/crops
+   mkdir -p runs/<book>/<eval-run>/phase1
+   cp runs/<book>/<base-run>/manifest.json runs/<book>/<eval-run>/manifest.json
+   cp runs/<book>/<base-run>/cells.json    runs/<book>/<eval-run>/cells.json
+   ln -s ../<base-run>/crops runs/<book>/<eval-run>/crops
    ```
-   `.gitignore` の `review/**/crops/`（末尾スラッシュ）はシンボリックリンクには効かない
-   （ディレクトリそのものにしかマッチしない）ので、リンクを使う場合は
-   `review/**/crops`（スラッシュ無し）も併記しておくこと。
+   `.gitignore` は `/runs/` ごと除外しているので、シンボリックリンクも追跡されない。
 2. **正解データから、フェーズ1のマークを機械的に作る**（`bin/review_truth_marks.py`）。
    正解の `attributes`/`midAttributes` が現状と違うセルだけ、提案 = 現状の
    CellContent の attributes/midAttributes を正解の値に差し替えたもの（voices は
@@ -500,30 +498,30 @@ stderr に 1 行出す。
    ```
    python3 bin/review_truth_marks.py \
        --xml <base-run のベース XML> \
-       --truth review/<book>/<base-run>/truth/page-N.json \
-       --out review/<book>/<eval-run>/phase1/marks.json --idx <対象 idx>
+       --truth runs/<book>/<base-run>/truth/page-N.json \
+       --out runs/<book>/<eval-run>/phase1/marks.json --idx <対象 idx>
    ```
 3. **全マークを approve した decisions.jsonl を作り、freeze する**（フェーズ1確定 =
    `phase2/base.musicxml` を書く。全部 truth 由来のマークなので、機械的に全承認して
    構わない）。
    ```
-   python3 bin/review_apply.py freeze --run review/<book>/<eval-run>
+   python3 bin/review_apply.py freeze --run runs/<book>/<eval-run>
    ```
    検証: report の `errors`/`stale`/`conflicts` が空であること、
-   `bin/review_truth_check.py --xml review/<book>/<eval-run>/phase2/base.musicxml
+   `bin/review_truth_check.py --xml runs/<book>/<eval-run>/phase2/base.musicxml
    --truth <truth>` の (v) の差分一覧から `attr:`/`midAttributes` 系の不一致が消えて
    いること（残るのは音符（フェーズ2）の差だけ）。
 4. **フェーズ2の rule マークを作る**（拍の過不足・`.omr` の abnormal など、
    AI なしで拾えるもの）。
    ```
-   python3 bin/review_check.py --run review/<book>/<eval-run> --phase 2 \
-       --xml review/<book>/<eval-run>/phase2/base.musicxml
+   python3 bin/review_check.py --run runs/<book>/<eval-run> --phase 2 \
+       --xml runs/<book>/<eval-run>/phase2/base.musicxml
    ```
 5. **目盛り付き画像を作る**（音部記号はベース XML から取る。既定で
    `phase2/base.musicxml` があればそれを使う——フェーズ1で音部記号を修正したセルの
    ラベルも正しく追従する。§8 参照）。
    ```
-   python3 bin/review_ai.py guides --run review/<book>/<eval-run> --idx <対象 idx>
+   python3 bin/review_ai.py guides --run runs/<book>/<eval-run> --idx <対象 idx>
    ```
    出力ファイル名には音部記号タグが入る（例 `crops/ai-guides/cell-0011-P3-C3.png`）。
    フェーズ1確定前のベースで作った旧い run と `crops/` を共有していても、
@@ -533,7 +531,7 @@ stderr に 1 行出す。
    `review.ai.build_stack_unit`/`render_stack_prompt` を直接呼ぶか、
    `--dry-run` の出力（画像一覧・文字数）で確認する）。
    ```
-   python3 bin/review_ai.py run --run review/<book>/<eval-run> --phase 2 \
+   python3 bin/review_ai.py run --run runs/<book>/<eval-run> --phase 2 \
        --idx <確認したい idx> --mode verify --model sonnet --tag <tag> --dry-run
    ```
 7. 実測は §6 の `run`（`--tag` を変えて方式ごとに）→ `bin/review_ai_eval.py` で採点する。
@@ -568,7 +566,7 @@ timeout=..., max_thinking_tokens=..., dry_run=False)`。内部で
 AiContext の tag は固定で `"_repropose"`（`phase2/ai-runs/_repropose/` に
 raw を保存する。§10.3）。
 
-プロンプトは新規 `bin/review/prompts/notes-repropose-v1.md`
+プロンプトは新規 `review/prompts/notes-repropose-v1.md`
 （`render_repropose_prompt`）。渡す情報:
 
 - このセルの拡大切り抜き（目盛り付き。`cropGuides` があればそれ、無ければ
@@ -664,8 +662,8 @@ python3 bin/review_ai.py repropose --run <dir> --phase 2 --mark <id> \
 ## 11. フェーズ1（構造: 拍子・調号・音部記号・小節数）
 
 状態: 実装（2026-09-20）。上位仕様は [review-tool.md](review-tool.md) §6・§8「M1 の残課題」。
-実装は `bin/review/ai_structure.py`（**`bin/review/ai.py` の部品を import して使うだけで、
-`ai.py` 自体は変更しない**）・`bin/review/prompts/structure-verify-v1.md`。
+実装は `review/ai_structure.py`（**`review/ai.py` の部品を import して使うだけで、
+`ai.py` 自体は変更しない**）・`review/prompts/structure-verify-v1.md`。
 CLI は `bin/review_ai.py`（`run --phase 1` / `resynth --phase 1` / `promote --phase 1`）・
 `bin/review_ai_eval.py --phase 1`。テスト: `tests/review/test_ai_structure.py`
 （`claude` の実呼び出しはしない。フェーズ2と同じスタブ方式）。
@@ -701,7 +699,7 @@ skip する理由がない）。
 
 ### 11.2 プロンプト（`structure-verify-v1`）
 
-`bin/review/prompts/structure-verify-v1.md`。フェーズ2の `notes-verify-v2` と同じ
+`review/prompts/structure-verify-v1.md`。フェーズ2の `notes-verify-v2` と同じ
 「verify」方式（現状の読み取りを見せて、画像と食い違う箇所だけ訂正させる）を構造情報に
 適用したもの。渡す情報:
 

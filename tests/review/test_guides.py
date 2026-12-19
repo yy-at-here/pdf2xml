@@ -4,7 +4,7 @@
 
 実行: python3 -m unittest discover -s tests/review -p "test_*.py"
 
-画像生成そのもの（magick 呼び出し）は実データ（review/korngold_quartet/p1-4）がある
+画像生成そのもの（magick 呼び出し）は実データ（runs/korngold_quartet/p1-4）がある
 ときだけ確認する。音名計算（clef -> 五線位置 -> 音名）は合成データで常に検証する。
 """
 
@@ -16,14 +16,15 @@ import unittest
 import xml.etree.ElementTree as ET
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-if os.path.join(REPO, "bin") not in sys.path:
-    sys.path.insert(0, os.path.join(REPO, "bin"))
+for _p in (os.path.join(REPO, "bin"), REPO):  # bin/ = CLI modules, REPO = review/ package
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 from review import guides                                              # noqa: E402
 from review.apply import base_path_for                                 # noqa: E402
 from review.score import Score, clef_element, write_tree_atomic        # noqa: E402
 
-RUN_DIR = os.path.join(REPO, "review", "korngold_quartet", "p1-4")
+RUN_DIR = os.path.join(REPO, "runs", "korngold_quartet", "p1-4")
 MXL_PATH = os.path.join(REPO, "output-run3-p1-4", "korngold_quartet.musicxml")
 HAS_DATA = os.path.exists(os.path.join(RUN_DIR, "cells.json")) and \
     os.path.exists(os.path.join(RUN_DIR, "crops", "ai"))
