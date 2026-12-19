@@ -211,9 +211,8 @@ residual error is what the AI review is for.
 
 Pages 1-4 of movement 1 (264 measure/part cells) were checked cell by cell
 against the page images for pitch, beat position and duration: only 101 of the
-264 cells matched the print. A set of experimental recognition patches
-(`patches/experimental/`, not applied by `omr/build-patched-audiveris.sh`)
-raised the share of cells whose durations fill the bar from 37.5% to 58.5% on
+264 cells matched the print. A set of experimental recognition patches (not included here; being proposed
+upstream as pull requests to Audiveris) raised the share of cells whose durations fill the bar from 37.5% to 58.5% on
 those pages, fixing 74 of 271 discrepancies while introducing 9 new ones.
 
 ### Checking the output
@@ -285,6 +284,9 @@ MusicXML.
 ## License
 
 The code in this repository is released under the [MIT License](LICENSE).
+
+Exception: the files under `patches/` modify Audiveris and are licensed under
+AGPL-3.0, like Audiveris itself (see `patches/README.md`).
 
 The score itself (the source PDF, page images, OMR output, review runs and any
 transcribed measures) is not part of this repository and is excluded via

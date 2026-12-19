@@ -19,7 +19,9 @@
 *.mscbackup
 .mscbackup
 
-patches
+# Experimental Audiveris patches from the root-cause work: kept local, submitted upstream
+# as pull requests instead. patches/*.patch (used by omr/build-patched-audiveris.sh) is tracked.
+/patches/experimental/
 
 # Python bytecode cache (review/, tests/review/).
 __pycache__/
