@@ -82,6 +82,8 @@ export function MarkDetail({
   }, [mark.id, mark.note])
 
   const band = confidenceBand(mark.confidence)
+  // 楽譜上の矩形と同じ条件（SystemBlock）: 確信度 0.5 未満の未決は斜線
+  const lowPending = (mark.confidence ?? 1) < 0.5 && mark.state === 'pending'
   const cropUrl = mark.isStack
     ? (stacks[String(mark.from)]?.crop ?? null)
     : (cells[`${mark.parts[0]}:${mark.from}`]?.crop ?? null)
@@ -113,7 +115,7 @@ export function MarkDetail({
         {mark.hasProposal ? (
           <>
             <h4>
-              提案後（変更箇所は<span style={{ color: 'var(--newnote)' }}> 橙</span>）
+              提案後（変更箇所は<span className="newnote">橙</span>）
             </h4>
             <MiniScore
               cacheKey={`${key}:prop`}
@@ -162,19 +164,27 @@ export function MarkDetail({
           )}
         </div>
         <div className="d-meta">
-          <span className="chip cat">{mark.category}</span>
-          <span className={`chip conf-${band === 'none' ? 'low' : band}`}>
+          <span className="st">
+            <span
+              className="sw"
+              data-state={mark.state}
+              data-low={lowPending ? '1' : undefined}
+              aria-hidden="true"
+            />
+            {STATE_LABEL[mark.state]}
+          </span>
+          <span className="cat">{mark.category}</span>
+          <span className={band === 'low' || band === 'none' ? 'conf low' : 'conf'}>
             {confidenceLabel(mark.confidence)}
           </span>
-          <span className="chip">{SOURCE_LABEL[mark.source] ?? mark.source}</span>
-          <span className={`chip st-${mark.state}`}>{STATE_LABEL[mark.state]}</span>
-          {!mark.hasProposal && <span className="chip">提案なし</span>}
+          <span>{SOURCE_LABEL[mark.source] ?? mark.source}</span>
+          {!mark.hasProposal && <span>提案なし</span>}
         </div>
       </div>
 
       <div className="d-body">
         {previewError && (
-          <p className="lowconf">プレビューを取得できませんでした: {previewError}</p>
+          <p className="note-err">プレビューを取得できませんでした: {previewError}</p>
         )}
         {panes}
 
@@ -183,7 +193,7 @@ export function MarkDetail({
           <p className="lowconf">確信度 低 — 原本をよく見てから判断してください。</p>
         )}
         {aiSays.length > 0 && (
-          <p className="aisays">AI は「問題なし」と言っています: {aiSays.join(' / ')}</p>
+          <p className="aisays">AI の見立ては「問題なし」: {aiSays.join(' / ')}</p>
         )}
         {supersededBy && (
           <p className="supersede">
@@ -215,11 +225,6 @@ export function MarkDetail({
           </div>
         )}
 
-        <div>
-          <h4>イベント列（現状 / 提案）</h4>
-          <EventDiff mark={mark} preview={preview} parts={parts} />
-        </div>
-
         <div className="acts">
           <button
             className="btn approve"
@@ -229,6 +234,7 @@ export function MarkDetail({
             title={mark.hasProposal ? undefined : '提案が無いマークは承認できません'}
             onClick={() => onDecide('approve', note)}
           >
+            <span className="sw" data-state="approved" aria-hidden="true" />
             承認 <kbd>a</kbd>
           </button>
           <button
@@ -238,6 +244,7 @@ export function MarkDetail({
             disabled={busy}
             onClick={() => onDecide('reject', note)}
           >
+            <span className="sw" data-state="rejected" aria-hidden="true" />
             拒否{mark.hasProposal ? '' : '（問題なし）'} <kbd>r</kbd>
           </button>
           <button
@@ -247,6 +254,7 @@ export function MarkDetail({
             disabled={busy}
             onClick={() => onDecide('manual', note)}
           >
+            <span className="sw" data-state="manual" aria-hidden="true" />
             要手修正 <kbd>m</kbd>
           </button>
           <button
@@ -260,12 +268,17 @@ export function MarkDetail({
         </div>
 
         <div>
-          <h4>メモ（decisions の note）</h4>
+          <h4>イベント列（現状 / 提案）</h4>
+          <EventDiff mark={mark} preview={preview} parts={parts} />
+        </div>
+
+        <div>
+          <h4>メモ</h4>
           <div className="hintrow">
             <input
               type="text"
               value={note}
-              placeholder="例) 付点ではなくスタッカート"
+              placeholder="例）付点ではなくスタッカート"
               aria-label="メモ"
               onChange={(e) => setNote(e.target.value)}
             />
@@ -287,7 +300,7 @@ export function MarkDetail({
             <input
               type="text"
               value={hint}
-              placeholder="ヒント: 例) 3 拍目は B♭"
+              placeholder="例）3 拍目は B♭"
               aria-label="再提案のヒント"
               data-hint-input="1"
               disabled={jobRunning}
@@ -314,19 +327,19 @@ export function MarkDetail({
             </p>
           )}
           {!jobRunning && repropose?.state === 'done' && repropose.result && (
-            <p className={repropose.result.newMarkId ? 'reason' : 'lowconf'}>
+            <p className={repropose.result.newMarkId ? 'reason' : 'note'}>
               {repropose.result.newMarkId
                 ? `新しいマーク ${repropose.result.newMarkId} を追加しました（source: hint）。`
                 : repropose.result.reason}
             </p>
           )}
           {!jobRunning && repropose?.state === 'done' && repropose.result?.originalApproved && (
-            <p className="lowconf">
+            <p className="note">
               元のマークが承認済みのため、この再提案を採用するには元の承認を取り消してください。
             </p>
           )}
           {!jobRunning && repropose?.state === 'error' && (
-            <p className="lowconf">再提案でエラー: {repropose.error}</p>
+            <p className="note-err">再提案でエラー: {repropose.error}</p>
           )}
         </div>
       </div>
@@ -368,8 +381,8 @@ function EventDiff({
       {blocks.map((b) => {
         const d = diffLines(b.current, b.proposal)
         return (
-          <div key={b.label} style={{ marginBottom: multi ? 8 : 0 }}>
-            {multi && <div className="ms">{b.label}</div>}
+          <div key={b.label} className="ev-block">
+            {multi && <div className="ms multi-label">{b.label}</div>}
             <div className="evgrid">
               <pre className="ev">
                 {d.current.length === 0 ? '（取得中）' : null}

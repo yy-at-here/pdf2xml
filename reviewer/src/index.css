@@ -1,36 +1,43 @@
 @import "tailwindcss";
 
 /* ----------------------------------------------------------------- tokens
-   モック（reviewer/docs/mock-template.html）の状態色をそのまま使う。
-   楽譜面（PDF と OSMD）は常に紙色の明るい面。ダークモードは後回し。 */
+   方針: 浄書台。譜面（PDF と OSMD）が主役で、まわりは紙の横に置いた灰色の机。
+   - 地・面・線・文字は 1 本のわずかに暖かいグレーの階調だけで作る
+   - 色は「マークの状態」と「選択（青）」と「変更音符（橙）」にだけ使う
+   - 状態色は楽譜上の矩形と同じ見た目の小さな見本（.sw）で、どこでも同じに示す
+   楽譜面は常に紙色の明るい面。ダークモードは後回し。 */
 :root {
   --paper: #fbfaf6;
-  --paper-edge: #e2ded2;
-  --bg: #f3f5f9;
-  --bg-sunk: #e9ecf3;
+  --paper-edge: #e3e0d6;
+  --bg: #f3f3f1;
+  --bg-sunk: #ebebe8;
   --surface: #ffffff;
-  --surface-2: #f7f9fc;
-  --ink: #171c24;
-  --ink-2: #48515f;
-  --ink-3: #6f7888;
-  --line: #d5dae3;
-  --line-soft: #e6e9f0;
+  --surface-2: #f9f9f7;
+  --ink: #1c1d21;
+  --ink-2: #474950;
+  --ink-3: #6b6d74;
+  --line: #d9d9d4;
+  --line-soft: #e8e8e4;
   --accent: #2b59c3;
   --accent-ink: #1e4098;
-  --accent-soft: #e3eafa;
+  --accent-soft: #e6ecf9;
   --pending: #a8710a;
-  --pending-soft: #faf0d6;
+  --pending-soft: #f8eed6;
   --ok: #17703f;
-  --ok-soft: #dcf0e4;
+  --ok-soft: #dcefe3;
   --reject: #5a6575;
-  --reject-soft: #e6e9ef;
+  --reject-soft: #e6e8ec;
   --manual: #9d1874;
-  --manual-soft: #fae2f1;
+  --manual-soft: #f9e4f1;
   --newnote: #c2410c;
-  --newnote-soft: #e6dee1;
-  --faint: #97a0b0;
-  --shadow: 0 1px 2px rgba(23, 28, 36, 0.06), 0 6px 18px rgba(23, 28, 36, 0.07);
-  --radius: 4px;
+  --newnote-soft: #fbf3ee;
+  --danger: #b42318;
+  --shadow: 0 1px 2px rgba(28, 29, 33, 0.05);
+  --shadow-float: 0 2px 4px rgba(28, 29, 33, 0.06), 0 12px 32px rgba(28, 29, 33, 0.12);
+  --r-ctl: 6px;
+  --r-card: 8px;
+  --r-inner: 4px;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
   --ui: "IBM Plex Sans JP", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 }
@@ -46,8 +53,9 @@ body {
   background: var(--bg);
   color: var(--ink);
   font-family: var(--ui);
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.6;
+  line-break: strict;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -79,6 +87,40 @@ body {
   padding: 0 16px;
 }
 
+/* ------------------------------------------------------------ state swatch
+   楽譜上のマーク矩形の縮小見本。未決 = 琥珀、承認 = 緑、拒否 = 灰の破線、
+   要手修正 = 赤紫、確信度の低い未決 = 斜線。 */
+.sw {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  border: 1.5px solid var(--pending);
+  background: var(--pending-soft);
+  vertical-align: -1px;
+}
+.sw[data-state="approved"] {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+}
+.sw[data-state="rejected"] {
+  border-style: dashed;
+  border-color: var(--reject);
+  background: transparent;
+}
+.sw[data-state="manual"] {
+  border-color: var(--manual);
+  background: var(--manual-soft);
+}
+.sw[data-low="1"] {
+  background: repeating-linear-gradient(
+    45deg,
+    rgba(157, 24, 116, 0.3) 0 1.5px,
+    transparent 1.5px 4px
+  );
+}
+
 /* ------------------------------------------------------------------ header */
 .app-head {
   position: sticky;
@@ -90,59 +132,70 @@ body {
 .head-grid {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px 20px;
-  align-items: flex-end;
-  padding: 10px 16px 8px;
+  gap: 8px 16px;
+  align-items: center;
+  min-height: 52px;
+  padding: 8px 16px;
   max-width: 1560px;
   margin: 0 auto;
 }
 .brand {
-  flex: 1 1 320px;
+  flex: 1 1 240px;
   min-width: 0;
 }
 .brand h1 {
   margin: 0;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
 }
 .brand h1 .dim {
   color: var(--ink-3);
   font-weight: 400;
   font-size: 13px;
+  margin-left: 8px;
 }
 .head-tools {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 14px;
+  gap: 8px 12px;
   align-items: center;
 }
 
 .seg {
   display: inline-flex;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  overflow: hidden;
-  background: var(--surface-2);
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--r-ctl);
+  background: var(--bg-sunk);
 }
 .seg button {
   appearance: none;
   border: 0;
   background: transparent;
-  color: var(--ink-2);
+  color: var(--ink-3);
   font: inherit;
-  font-size: 12.5px;
-  padding: 6px 12px;
+  font-size: 12px;
+  height: 24px;
+  padding: 0 12px;
+  border-radius: var(--r-inner);
   cursor: pointer;
   white-space: nowrap;
-  border-right: 1px solid var(--line-soft);
+  transition:
+    background-color 120ms var(--ease),
+    color 120ms var(--ease);
 }
-.seg button:last-child {
-  border-right: 0;
+.seg button:hover:not(:disabled) {
+  color: var(--ink);
 }
 .seg button[aria-pressed="true"] {
-  background: var(--accent);
-  color: #fff;
+  background: var(--surface);
+  color: var(--ink);
   font-weight: 500;
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 1px 2px rgba(28, 29, 33, 0.06);
 }
 .seg button:disabled {
   opacity: 0.45;
@@ -153,71 +206,66 @@ select,
 input[type="text"],
 input[type="number"] {
   font: inherit;
-  font-size: 12.5px;
-  padding: 5px 8px;
+  font-size: 12px;
+  height: 28px;
+  padding: 0 8px;
   border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface-2);
+  border-radius: var(--r-ctl);
+  background: var(--surface);
   color: var(--ink);
+  transition: border-color 120ms var(--ease);
+}
+select:hover,
+input[type="text"]:hover,
+input[type="number"]:hover {
+  border-color: color-mix(in srgb, var(--ink-3) 45%, var(--line));
+}
+input::placeholder {
+  color: var(--ink-3);
 }
 
 .counters {
   display: flex;
-  gap: 6px;
+  gap: 4px 12px;
   flex-wrap: wrap;
+  padding: 0 4px;
 }
 .cnt {
   display: inline-flex;
-  align-items: baseline;
-  gap: 5px;
-  font-size: 11.5px;
-  padding: 3px 8px;
-  border-radius: 999px;
-  border: 1px solid transparent;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--ink-3);
   white-space: nowrap;
 }
 .cnt b {
   font-family: var(--mono);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 500;
-}
-.cnt.pending {
-  background: var(--pending-soft);
-  color: var(--pending);
-  border-color: color-mix(in srgb, var(--pending) 28%, transparent);
-}
-.cnt.approved {
-  background: var(--ok-soft);
-  color: var(--ok);
-  border-color: color-mix(in srgb, var(--ok) 28%, transparent);
-}
-.cnt.rejected {
-  background: var(--reject-soft);
-  color: var(--reject);
-  border-color: color-mix(in srgb, var(--reject) 32%, transparent);
-}
-.cnt.manual {
-  background: var(--manual-soft);
-  color: var(--manual);
-  border-color: color-mix(in srgb, var(--manual) 28%, transparent);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
 }
 .warnbadge {
-  font-size: 11.5px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--newnote) 45%, transparent);
-  background: color-mix(in srgb, var(--newnote) 10%, var(--surface));
-  color: var(--newnote);
+  appearance: none;
+  font: inherit;
+  font-size: 12px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--r-ctl);
+  border: 1px solid color-mix(in srgb, var(--danger) 30%, var(--line));
+  background: var(--surface);
+  color: var(--danger);
   cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.warnbadge:hover {
+  background: color-mix(in srgb, var(--danger) 6%, var(--surface));
 }
 .jobbadge {
-  font-size: 11.5px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--pending) 45%, transparent);
-  background: color-mix(in srgb, var(--pending) 10%, var(--surface));
-  color: var(--pending);
+  font-size: 12px;
+  color: var(--ink-2);
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .keys {
@@ -227,27 +275,46 @@ input[type="number"] {
 .keys-in {
   max-width: 1560px;
   margin: 0 auto;
+  min-height: 28px;
   padding: 4px 16px;
   display: flex;
   flex-wrap: wrap;
-  gap: 3px 14px;
-  font-size: 11.5px;
+  align-items: center;
+  gap: 4px 16px;
+  font-size: 12px;
+  line-height: 1.5;
   color: var(--ink-3);
 }
+.keys-in > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.keys-in .keys-note {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.keys-in .err-line {
+  color: var(--danger);
+}
 kbd {
+  display: inline-block;
+  min-width: 16px;
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: 11px;
+  line-height: 14px;
+  text-align: center;
   background: var(--surface);
   border: 1px solid var(--line);
   border-bottom-width: 2px;
-  border-radius: 3px;
+  border-radius: 4px;
   padding: 0 4px;
   color: var(--ink-2);
 }
 
 /* ------------------------------------------------------------------ layout */
 .pane {
-  padding-top: 14px;
+  padding-top: 16px;
   padding-bottom: 64px;
 }
 .layout {
@@ -269,16 +336,16 @@ kbd {
 .card {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--r-card);
   box-shadow: var(--shadow);
 }
 .card + .card {
-  margin-top: 12px;
+  margin-top: 16px;
 }
 .card-head {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 10px;
+  gap: 4px 12px;
   align-items: baseline;
   padding: 8px 12px;
   border-bottom: 1px solid var(--line-soft);
@@ -289,45 +356,41 @@ kbd {
   font-weight: 600;
 }
 .card-head .sub {
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--ink-3);
   font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
 }
 .card-head .spacer {
   flex: 1;
 }
 .card-body {
-  padding: 10px 12px 12px;
+  padding: 12px;
 }
 
 /* --------------------------------------------------------------- score row */
 .srow {
-  margin: 0 0 10px;
+  margin: 0 0 12px;
 }
 .srow:last-child {
   margin-bottom: 0;
 }
 .srow-label {
-  font-size: 11px;
-  color: var(--ink-3);
-  letter-spacing: 0.06em;
+  font-size: 12px;
+  color: var(--ink-2);
   margin: 0 0 4px;
   display: flex;
   gap: 8px;
   align-items: baseline;
 }
 .srow-label .tag {
-  font-family: var(--mono);
-  letter-spacing: 0;
-  color: var(--ink-2);
-  background: var(--bg-sunk);
-  padding: 0 5px;
-  border-radius: 3px;
+  font-size: 11px;
+  color: var(--ink-3);
 }
 .media {
   background: var(--paper);
   border: 1px solid var(--paper-edge);
-  border-radius: 3px;
+  border-radius: var(--r-inner);
   overflow-x: auto;
   overflow-y: hidden;
   position: relative;
@@ -359,10 +422,11 @@ body:not(.focus-open) .pane-pdf img {
   border: 1.5px solid var(--accent);
   border-radius: 2px;
   pointer-events: none;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
+  box-shadow: 0 0 0 2px rgba(43, 89, 195, 0.16);
 }
 .box.state-approved {
   border-color: var(--ok);
+  box-shadow: 0 0 0 2px rgba(23, 112, 63, 0.14);
 }
 .loading {
   padding: 20px 12px;
@@ -373,114 +437,88 @@ body:not(.focus-open) .pane-pdf img {
 }
 .ms {
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
 }
 
 /* ------------------------------------------------------------------ detail */
 .side {
   position: sticky;
-  top: 92px;
-  max-height: calc(100vh - 104px);
+  top: 98px;
+  max-height: calc(100vh - 114px);
   overflow-y: auto;
+  border-radius: var(--r-card);
 }
 .d-head {
-  padding: 10px 12px;
+  padding: 12px;
   border-bottom: 1px solid var(--line-soft);
-  background: var(--surface-2);
 }
 .d-title {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 8px;
-  align-items: baseline;
+  gap: 4px 8px;
+  align-items: center;
 }
 .d-title h3 {
   margin: 0;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.d-title .btn.ghost {
+  margin-left: auto;
 }
 .d-id {
   font-family: var(--mono);
   font-size: 11px;
   color: var(--ink-3);
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  padding: 0 4px;
 }
 .d-meta {
-  margin: 5px 0 0;
+  margin: 8px 0 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 4px 12px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--ink-3);
 }
-.chip {
-  font-size: 11px;
-  padding: 1px 7px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--ink-2);
+.d-meta > span {
   white-space: nowrap;
 }
-.chip.cat {
-  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
-  background: var(--accent-soft);
-  color: var(--accent-ink);
+.d-meta .st {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  font-weight: 500;
 }
-.chip.conf-high {
-  border-color: color-mix(in srgb, var(--ok) 40%, transparent);
-  background: var(--ok-soft);
-  color: var(--ok);
+.d-meta .cat {
+  color: var(--ink-2);
 }
-.chip.conf-medium {
-  border-color: color-mix(in srgb, var(--pending) 40%, transparent);
-  background: var(--pending-soft);
-  color: var(--pending);
+.d-meta .conf {
+  font-variant-numeric: tabular-nums;
 }
-.chip.conf-low {
-  border-color: color-mix(in srgb, var(--manual) 40%, transparent);
-  background: var(--manual-soft);
+.d-meta .conf.low {
   color: var(--manual);
-}
-.chip.st-pending {
-  background: var(--pending-soft);
-  color: var(--pending);
-  border-color: color-mix(in srgb, var(--pending) 35%, transparent);
-}
-.chip.st-approved {
-  background: var(--ok-soft);
-  color: var(--ok);
-  border-color: color-mix(in srgb, var(--ok) 35%, transparent);
-}
-.chip.st-rejected {
-  background: var(--reject-soft);
-  color: var(--reject);
-  border-color: color-mix(in srgb, var(--reject) 40%, transparent);
-}
-.chip.st-manual {
-  background: var(--manual-soft);
-  color: var(--manual);
-  border-color: color-mix(in srgb, var(--manual) 35%, transparent);
 }
 .d-body {
-  padding: 10px 12px 12px;
+  padding: 12px;
   display: grid;
-  gap: 10px;
+  gap: 12px;
 }
 .d-body h4,
 .c-pane h4 {
-  margin: 0 0 3px;
-  font-size: 10.5px;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  margin: 0 0 4px;
+  font-size: 12px;
   color: var(--ink-3);
-  font-weight: 600;
+  font-weight: 500;
 }
 .pane-pdf {
   background: var(--paper);
   border: 1px solid var(--paper-edge);
-  border-radius: 3px;
+  border-radius: var(--r-inner);
   overflow: hidden;
 }
 .pane-pdf img {
@@ -491,7 +529,7 @@ body:not(.focus-open) .pane-pdf img {
 .mini {
   background: var(--paper);
   border: 1px solid var(--paper-edge);
-  border-radius: 3px;
+  border-radius: var(--r-inner);
   overflow-x: auto;
   min-height: 44px;
 }
@@ -507,9 +545,12 @@ body:not(.focus-open) .pane-pdf img {
 .mini.mini-scaled svg {
   width: var(--mw, 100%) !important;
 }
+.newnote {
+  color: var(--newnote);
+}
 .reason {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-2);
   line-height: 1.7;
 }
@@ -517,27 +558,39 @@ body:not(.focus-open) .pane-pdf img {
   font-size: 14px;
   color: var(--ink);
   background: var(--surface-2);
-  border-left: 3px solid var(--ink-3);
-  padding: 9px 11px;
-  border-radius: 0 3px 3px 0;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-inner);
+  padding: 8px 12px;
+}
+
+/* 注記: 左の細い罫で種類を示し、地はほぼ無色に保つ */
+.lowconf,
+.aisays,
+.hintinfo,
+.note,
+.note-err {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  padding: 8px 12px;
+  border-radius: 0 var(--r-inner) var(--r-inner) 0;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  border-left: 2px solid var(--ink-3);
 }
 .lowconf {
-  margin: 0;
-  font-size: 12px;
-  padding: 7px 9px;
-  border-radius: 3px;
   background: var(--manual-soft);
   color: var(--manual);
-  border-left: 3px solid var(--manual);
+  border-left-color: var(--manual);
 }
-.aisays {
-  margin: 0;
-  font-size: 12px;
-  padding: 7px 9px;
-  border-radius: 3px;
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-  border-left: 3px solid var(--accent);
+.note-err {
+  background: color-mix(in srgb, var(--danger) 6%, var(--surface));
+  color: var(--danger);
+  border-left-color: var(--danger);
+}
+.hintinfo {
+  display: grid;
+  gap: 4px;
 }
 .evgrid {
   display: grid;
@@ -550,14 +603,14 @@ body:not(.focus-open) .pane-pdf img {
 .ev {
   margin: 0;
   font-family: var(--mono);
-  font-size: 10.5px;
-  line-height: 1.55;
+  font-size: 11px;
+  line-height: 1.6;
   white-space: pre;
   overflow-x: auto;
-  background: var(--bg-sunk);
+  background: var(--surface-2);
   border: 1px solid var(--line-soft);
-  border-radius: 3px;
-  padding: 7px 8px;
+  border-radius: var(--r-inner);
+  padding: 8px;
   color: var(--ink-2);
 }
 .ev.prop {
@@ -566,42 +619,68 @@ body:not(.focus-open) .pane-pdf img {
      自動生成する。手動確認で使う headless Chromium（Playwright 版、110 系）は
      color-mix() 未対応のため、フォールバックの素の --newnote（ベタ塗り）がそのまま
      出て、.chg（変更行の文字色 = 同じ --newnote）と重なって読めなくなっていた。
-     固定値の -soft トークン / rgba() に置き換えて、どのブラウザでも同じ薄い地色になる
-     ようにする（M2 時点の見え方に相当。#e6dee1 は M2 のスクリーンショットの実測値）。 */
+     固定値の -soft トークン / rgba() にして、どのブラウザでも同じ薄い地色にする。 */
   background: var(--newnote-soft);
-  border-color: rgba(194, 65, 12, 0.3);
+  border-color: rgba(194, 65, 12, 0.24);
   color: var(--ink);
 }
 .ev .chg {
   color: var(--newnote);
   font-weight: 500;
 }
+.multi-label {
+  margin-bottom: 4px;
+}
+.ev-block + .ev-block {
+  margin-top: 8px;
+}
+
+/* ----------------------------------------------------------------- buttons */
 .acts {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 .btn {
   appearance: none;
   font: inherit;
-  font-size: 12.5px;
-  padding: 6px 11px;
-  border-radius: var(--radius);
+  font-size: 12px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: var(--r-ctl);
   border: 1px solid var(--line);
   background: var(--surface);
   color: var(--ink-2);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  white-space: nowrap;
+  transition:
+    background-color 120ms var(--ease),
+    border-color 120ms var(--ease),
+    color 120ms var(--ease);
 }
 .btn:hover:not(:disabled) {
-  background: var(--bg-sunk);
+  background: var(--surface-2);
+  border-color: color-mix(in srgb, var(--ink-3) 45%, var(--line));
   color: var(--ink);
+}
+.btn:active:not(:disabled) {
+  background: var(--bg-sunk);
 }
 .btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+.acts .btn {
+  height: 32px;
+}
+/* 右パネルでは 3 つの判断ボタンを 1 行に等幅で並べ、「未決に戻す」は次の行へ */
+.side .acts .btn:not(.ghost) {
+  flex: 1 1 0;
+  justify-content: center;
+  padding: 0 8px;
 }
 .btn.approve[aria-pressed="true"] {
   background: var(--ok);
@@ -618,83 +697,104 @@ body:not(.focus-open) .pane-pdf img {
   border-color: var(--manual);
   color: #fff;
 }
+.btn[aria-pressed="true"] kbd {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.4);
+  color: #fff;
+}
+.btn[aria-pressed="true"] .sw {
+  border-color: #fff;
+  background: transparent;
+}
 .btn.ghost {
-  font-size: 11.5px;
-  padding: 4px 8px;
+  height: 24px;
+  padding: 0 8px;
+  gap: 6px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink-2);
+}
+.btn.ghost:hover:not(:disabled) {
+  background: var(--bg-sunk);
+  border-color: transparent;
+}
+.acts .btn.ghost {
+  height: 32px;
 }
 .hintrow {
   display: flex;
-  gap: 6px;
+  gap: 8px;
 }
 .hintrow input {
   flex: 1;
   min-width: 0;
 }
 .repropose-progress {
-  margin: 6px 0 0;
+  margin: 0;
   font-size: 12px;
-  color: var(--pending);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
 }
 .repropose-progress .stage {
   font-family: var(--mono);
   color: var(--ink-3);
 }
-.hintinfo {
-  margin: 0;
-  font-size: 12px;
-  padding: 7px 9px;
-  border-radius: 3px;
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-  border-left: 3px solid var(--accent);
-  display: grid;
-  gap: 4px;
+.hintrow ~ .reason,
+.hintrow ~ .note,
+.hintrow ~ .note-err,
+.hintrow ~ .repropose-progress {
+  margin-top: 8px;
 }
 .hintinfo .btn.ghost {
-  margin-left: 2px;
+  margin-left: 4px;
+  color: var(--accent-ink);
 }
 .supersede {
   margin: 0;
   font-size: 12px;
   color: var(--ink-3);
   display: flex;
-  gap: 6px;
+  gap: 4px;
   align-items: center;
   flex-wrap: wrap;
+}
+.supersede .btn.ghost {
+  color: var(--accent-ink);
 }
 .toast {
   position: fixed;
   left: 50%;
-  bottom: 22px;
+  bottom: 24px;
   transform: translateX(-50%);
   z-index: 90;
   background: var(--ink);
-  color: var(--bg);
-  font-size: 12.5px;
-  padding: 7px 14px;
-  border-radius: 999px;
-  box-shadow: var(--shadow);
+  color: var(--surface);
+  font-size: 12px;
+  padding: 8px 16px;
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-float);
   max-width: 80vw;
 }
 .perf {
   position: fixed;
-  right: 10px;
-  bottom: 10px;
+  right: 12px;
+  bottom: 12px;
   z-index: 70;
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--ink-3);
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  background: rgba(255, 255, 255, 0.9);
   border: 1px solid var(--line-soft);
-  border-radius: 3px;
-  padding: 3px 7px;
+  border-radius: var(--r-inner);
+  padding: 4px 8px;
   pointer-events: none;
+  font-variant-numeric: tabular-nums;
 }
 .empty {
-  padding: 24px 14px;
+  padding: 24px 12px;
   text-align: center;
   color: var(--ink-3);
-  font-size: 12.5px;
+  font-size: 12px;
   margin: 0;
 }
 
@@ -702,9 +802,9 @@ body:not(.focus-open) .pane-pdf img {
 .filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 10px;
+  gap: 8px 12px;
   align-items: center;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--ink-3);
 }
 .filters label {
@@ -716,94 +816,86 @@ body:not(.focus-open) .pane-pdf img {
 /* ------------------------------------------------------------------ list */
 .mlist {
   display: grid;
-  gap: 3px;
+  gap: 2px;
 }
 .mrow {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: 10px 1fr auto;
   gap: 8px;
   align-items: center;
   text-align: left;
   font: inherit;
   font-size: 12px;
-  padding: 5px 8px;
-  border-radius: 3px;
+  min-height: 28px;
+  padding: 4px 8px;
+  border-radius: var(--r-inner);
   border: 1px solid transparent;
   background: transparent;
   cursor: pointer;
   color: var(--ink-2);
   width: 100%;
+  transition:
+    background-color 120ms var(--ease),
+    border-color 120ms var(--ease);
 }
 .mrow:hover {
-  background: var(--bg-sunk);
+  background: var(--surface-2);
+  border-color: var(--line-soft);
 }
 .mrow[aria-current="true"] {
   background: var(--accent-soft);
-  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  border-color: rgba(43, 89, 195, 0.35);
   color: var(--ink);
 }
 .mrow .mid {
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
 }
-.mrow .dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--pending);
-  flex: none;
-}
-.mrow[data-state="approved"] .dot {
-  background: var(--ok);
-}
-.mrow[data-state="rejected"] .dot {
-  background: var(--reject);
-}
-.mrow[data-state="manual"] .dot {
-  background: var(--manual);
+.mrow .conf {
+  min-width: 12px;
+  text-align: center;
 }
 .mrow.superseded {
   opacity: 0.55;
 }
 .mrow .jump {
-  font-size: 10.5px;
-  padding: 1px 7px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--surface);
+  font-size: 11px;
+  padding: 0 4px;
+  border-radius: var(--r-inner);
   color: var(--accent-ink);
   white-space: nowrap;
 }
 .mrow .jump:hover {
-  background: var(--accent-soft);
+  text-decoration: underline;
 }
 
 /* ---------------------------------------------------------------- popover */
 .pop {
   position: fixed;
   z-index: 80;
-  max-width: min(430px, 92vw);
+  max-width: min(432px, 92vw);
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  padding: 8px 10px;
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-float);
+  padding: 8px 12px 12px;
   font-size: 12px;
   pointer-events: none;
 }
 .pop h5 {
-  margin: 0 0 4px;
-  font-size: 12px;
+  margin: 0 0 8px;
+  font-size: 13px;
   font-weight: 600;
   display: flex;
-  gap: 6px;
+  gap: 8px;
   align-items: baseline;
 }
 .pop .pop-reason {
-  margin: 6px 0 0;
+  margin: 8px 0 0;
   color: var(--ink-2);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.6;
 }
 
@@ -811,7 +903,7 @@ body:not(.focus-open) .pane-pdf img {
 .c-top {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  gap: 12px;
 }
 @media (max-width: 900px) {
   .c-top {
@@ -834,7 +926,7 @@ body:not(.focus-open) .pane-pdf img {
   border: 0;
   padding: 0;
   cursor: default;
-  background: rgba(23, 28, 36, 0.55);
+  background: rgba(28, 29, 33, 0.5);
 }
 .focus-card {
   position: relative;
@@ -845,10 +937,13 @@ body:not(.focus-open) .pane-pdf img {
   overflow-y: auto;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-float);
   display: flex;
   flex-direction: column;
+}
+.focus-card:focus-visible {
+  outline: none;
 }
 .focus-bar {
   position: sticky;
@@ -856,33 +951,44 @@ body:not(.focus-open) .pane-pdf img {
   z-index: 1;
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 14px;
+  gap: 8px 16px;
   align-items: center;
   justify-content: space-between;
-  padding: 9px 14px;
+  min-height: 44px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--line-soft);
   background: var(--surface);
 }
 .focus-bar .sub {
   font-size: 12px;
-  color: var(--ink-3);
+  color: var(--ink-2);
   font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
 }
 .focus-body {
-  padding: 12px 14px 16px;
+  padding: 16px;
   display: grid;
   gap: 12px;
 }
+.focus-body > .d-body {
+  padding: 0;
+}
+.focus-body > .d-title .d-meta {
+  margin: 0;
+  flex-basis: 100%;
+}
 .c-nav {
   display: flex;
-  gap: 6px;
+  gap: 4px;
   align-items: center;
   flex-wrap: wrap;
 }
 .c-pos {
   font-family: var(--mono);
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--ink-3);
+  margin-left: 8px;
+  font-variant-numeric: tabular-nums;
 }
 body.focus-open {
   overflow: hidden;
@@ -893,26 +999,30 @@ body.focus-open {
   max-width: 900px;
 }
 .modal-body {
-  padding: 12px 14px 16px;
+  padding: 16px;
   display: grid;
-  gap: 16px;
+  gap: 24px;
 }
 .modal-body h4 {
-  margin: 0 0 6px;
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ink-3);
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--ink);
   font-weight: 600;
+}
+.modal-body h4 .sub {
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
 }
 .filepaths {
   margin: 0;
   padding: 0;
   list-style: none;
   display: grid;
-  gap: 3px;
+  gap: 4px;
   font-family: var(--mono);
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--ink-2);
 }
 .filepaths li {
@@ -921,25 +1031,28 @@ body.focus-open {
 }
 .filepaths .flabel {
   color: var(--ink-3);
-  min-width: 92px;
+  min-width: 96px;
   font-family: var(--ui);
+}
+.rtables {
+  display: grid;
+  gap: 16px;
 }
 .rtable {
   width: 100%;
   border-collapse: collapse;
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 .rtable caption {
   text-align: left;
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 12px;
   color: var(--ink-3);
   padding-bottom: 4px;
 }
 .rtable th,
 .rtable td {
-  border: 1px solid var(--line-soft);
+  border-bottom: 1px solid var(--line-soft);
   padding: 4px 8px;
   text-align: right;
 }
@@ -947,14 +1060,17 @@ body.focus-open {
 .rtable td:first-child {
   text-align: left;
   color: var(--ink-2);
+  font-weight: 400;
+  padding-left: 0;
 }
 .rtable thead th {
-  background: var(--surface-2);
   color: var(--ink-3);
   font-weight: 500;
+  border-bottom-color: var(--line);
 }
 .rtable td.rate {
   font-family: var(--mono);
+  color: var(--ink);
 }
 .todo-pre {
   margin: 0;
@@ -963,10 +1079,10 @@ body.focus-open {
   line-height: 1.6;
   white-space: pre-wrap;
   overflow-x: auto;
-  background: var(--bg-sunk);
+  background: var(--surface-2);
   border: 1px solid var(--line-soft);
-  border-radius: 3px;
-  padding: 8px 10px;
+  border-radius: var(--r-inner);
+  padding: 8px 12px;
   max-height: 46vh;
   overflow-y: auto;
   color: var(--ink-2);

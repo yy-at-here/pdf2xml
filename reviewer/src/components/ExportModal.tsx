@@ -60,7 +60,7 @@ export function ExportModal({ report, files, manualTodo, onClose }: Props) {
 
           <div>
             <h4>承認率の要約</h4>
-            <div style={{ display: 'grid', gap: 10 }}>
+            <div className="rtables">
               <RateTable
                 caption="全体 / AI 提案付きのみ"
                 rows={[

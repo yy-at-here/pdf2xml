@@ -50,7 +50,7 @@ export function Header({
       <div className="head-grid">
         <div className="brand">
           <h1>
-            OMR 校正レビュー <span className="dim">— 対訳ビュー</span>
+            OMR 校正レビュー<span className="dim">対訳ビュー</span>
           </h1>
         </div>
         <div className="head-tools">
@@ -68,7 +68,7 @@ export function Header({
           {/* biome-ignore lint/a11y/useSemanticElements: fieldset だと行の高さが揃わない */}
           <div className="seg" role="group" aria-label="レビューフェーズ">
             <button type="button" aria-pressed={phase === 1} onClick={() => onPhaseChange(1)}>
-              ① 構造
+              1 構造
             </button>
             <button
               type="button"
@@ -77,27 +77,22 @@ export function Header({
               title={hasPhase2Base ? undefined : 'フェーズ 1 を確定すると使えます'}
               onClick={() => onPhaseChange(2)}
             >
-              ② 音符
+              2 音符
             </button>
           </div>
-          <button className="btn" type="button" disabled={busy} onClick={onFreeze}>
-            構造を確定
-          </button>
-          <button className="btn" type="button" disabled={exporting} onClick={onExport}>
-            {exporting ? '書き出し中…' : '書き出し'}
-          </button>
+          <div className="counters" aria-live="polite">
+            {ORDER.map((s) => (
+              <span key={s} className="cnt">
+                <span className="sw" data-state={s} aria-hidden="true" />
+                {STATE_LABEL[s]} <b>{counts ? counts[s] : 0}</b>
+              </span>
+            ))}
+          </div>
           {runningRepropose.length > 0 && (
             <span className="jobbadge" title={`実行中: ${runningRepropose.join(', ')}`}>
               再提案 実行中 {runningRepropose.length} 件
             </span>
           )}
-          <div className="counters" aria-live="polite">
-            {ORDER.map((s) => (
-              <span key={s} className={`cnt ${s}`}>
-                {STATE_LABEL[s]} <b>{counts ? counts[s] : 0}</b>
-              </span>
-            ))}
-          </div>
           {(badge > 0 || warnings > 0) && (
             <button
               type="button"
@@ -105,17 +100,23 @@ export function Header({
               onClick={() => setShowWarnings((v) => !v)}
               aria-expanded={showWarnings}
             >
-              apply: 期限切れ {stale} / 重なり {conflicts} / エラー {errors} / 警告 {warnings}
+              適用: 期限切れ {stale} · 重なり {conflicts} · エラー {errors} · 警告 {warnings}
             </button>
           )}
+          <button className="btn" type="button" disabled={busy} onClick={onFreeze}>
+            構造を確定
+          </button>
+          <button className="btn" type="button" disabled={exporting} onClick={onExport}>
+            {exporting ? '書き出し中…' : '書き出し'}
+          </button>
         </div>
       </div>
       {showWarnings && report && (
         <div className="keys">
           <div className="keys-in" style={{ display: 'block' }}>
             {report.errors?.map((e) => (
-              <div key={e} style={{ color: 'var(--newnote)' }}>
-                error: {e}
+              <div key={e} className="err-line">
+                エラー: {e}
               </div>
             ))}
             {report.conflicts?.map((c) => (
@@ -127,7 +128,7 @@ export function Header({
               <div key={s.mark}>期限切れ: {s.mark}</div>
             ))}
             {report.warnings?.map((w) => (
-              <div key={w}>warning: {w}</div>
+              <div key={w}>警告: {w}</div>
             ))}
           </div>
         </div>
@@ -154,9 +155,10 @@ export function Header({
             <kbd>f</kbd> 拡大表示
           </span>
           <span>
-            <kbd>Shift</kbd>+<kbd>A</kbd> 同じ小節の提案付き未決を全部承認
+            <kbd>Shift</kbd>
+            <kbd>A</kbd> 同じ小節の提案付き未決を全部承認
           </span>
-          <span>フェーズ 1 の未決 {phase1Pending} 件</span>
+          <span className="keys-note">フェーズ 1 の未決 {phase1Pending} 件</span>
         </div>
       </div>
     </header>

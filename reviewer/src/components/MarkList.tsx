@@ -38,7 +38,12 @@ export function MarkList({ marks, parts, selId, onSelect, supersededByMap }: Pro
             aria-current={selId === m.id}
             onClick={() => onSelect(m.id)}
           >
-            <span className="dot" />
+            <span
+              className="sw"
+              data-state={m.state}
+              data-low={(m.confidence ?? 1) < 0.5 && m.state === 'pending' ? '1' : undefined}
+              aria-hidden="true"
+            />
             <span>
               <span className="mid">{scopeLabel(m, parts)}</span> {m.category}
               {m.hasProposal ? '' : '（提案なし）'}
@@ -53,10 +58,12 @@ export function MarkList({ marks, parts, selId, onSelect, supersededByMap }: Pro
                   onSelect(newer)
                 }}
               >
-                → 再提案あり
+                再提案あり →
               </span>
             ) : (
-              <span className="mid">{BAND_LABEL[confidenceBand(m.confidence)]}</span>
+              <span className="mid conf" title="確信度">
+                {BAND_LABEL[confidenceBand(m.confidence)]}
+              </span>
             )}
           </button>
         )
