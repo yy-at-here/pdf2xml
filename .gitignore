@@ -1,30 +1,25 @@
-scoredata
-
-# Audiveris intermediates: .omr project files run to tens of MB and, like the
-# logs, are regenerable from the PDF. The MusicXML is deliberately NOT ignored --
-# it is the deliverable, so commit it if you want.
-output*/*.omr
-output*/*.log
-output*/*.out
-
-# Scratch output from the DPI and patch comparisons. output-final/ is the one
-# produced by the patched 600 DPI build and is the copy worth keeping.
-output-450dpi/
-output-450dpi-mvt1/
-output-600dpi-mvt1/
-output-600dpi-patched/
+# --- Copyrighted score material: never commit ---------------------------------
+# The source PDF/page images, every OMR result derived from it (MusicXML, .mxl,
+# MuseScore files, .omr projects), the review runs (cells, marks, truth files hold
+# transcribed measures) and the test fixtures transcribed from the score.
+# Tests that need them skip themselves when they are absent.
+/scoredata/
+/output*/
+/review/
+/tests/review/fixtures/
+# Measure-by-measure transcriptions of pages 1-4 made during the OMR verification.
+/docs/verification/
+/docs/verification-*.md
+*.pdf
+*.omr
+*.musicxml
+*.mxl
+*.mscz
+*.mscx
+*.mscbackup
+.mscbackup
 
 patches
-
-# AI review tool (docs/specs/review-tool.md): crops/ is cropped straight out of the
-# original page images (BINARY.png inside the .omr), so it's regenerable and large --
-# keep it out of the repo. manifest.json/cells.json/phase*/marks.json are small and
-# meant to be committed.
-review/**/crops/
-# Some review runs (e.g. review/korngold_quartet/p1-eval) point crops/ at another
-# run's crops/ via a symlink instead of a real directory -- the trailing-slash pattern
-# above only matches actual directories, not symlinks, so it needs its own line.
-review/**/crops
 
 # Python bytecode cache (bin/review/, tests/review/).
 __pycache__/
@@ -34,5 +29,5 @@ __pycache__/
 reviewer/node_modules
 reviewer/dist
 # Screenshots from the headless-browser check: large, regenerable, and derived from
-# the original page images (same reason as review/**/crops).
+# the original page images.
 reviewer/docs/screenshots/

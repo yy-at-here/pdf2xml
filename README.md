@@ -230,3 +230,12 @@ export usable for analysis; re-running the OMR with different settings does not.
 - Movement/page map for `korngold_quartet.pdf`, for use with `SHEETS`:
   mvt1 = `1-8`, mvt2 = `9-17`, mvt3 = `18-22`, mvt4 = `23-35`.
 - `scoredata/` is gitignored — source PDFs stay out of the repository.
+
+## License
+
+The code in this repository is released under the [MIT License](LICENSE).
+
+The score itself (the source PDF, page images, OMR output, review runs and any
+transcribed measures) is not part of this repository and is excluded via
+`.gitignore`. Audiveris is a separate AGPL-3.0 project and is not bundled here;
+`bin/setup-audiveris.sh` / `bin/build-patched-audiveris.sh` fetch and build it.

@@ -9,7 +9,7 @@ Usage:
     python3 dump_mxl.py [musicxml_path] [out_dir] [--pages N]
 
 Defaults:
-    musicxml_path = /Users/ichikawayuya/programing/my_app/pdf2xml/output-final/korngold_quartet.mvt1.musicxml
+    musicxml_path = <repo>/output-final/korngold_quartet.mvt1.musicxml
     out_dir        = <scratch>/dump
     --pages        = 4   (emit page-1.txt/json .. page-4.txt/json; the part/measure walk covers
                            the whole file so later pages are available by raising this number)
@@ -37,7 +37,8 @@ import json
 from fractions import Fraction
 import xml.etree.ElementTree as ET
 
-DEFAULT_XML = "/Users/ichikawayuya/programing/my_app/pdf2xml/output-final/korngold_quartet.mvt1.musicxml"
+DEFAULT_XML = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                           "output-final", "korngold_quartet.mvt1.musicxml")
 PART_NAMES = {
     "P1": "Violin 1",
     "P2": "Violin 2",
